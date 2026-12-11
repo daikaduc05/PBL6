@@ -1,11 +1,22 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { accountApi } from "@/lib/backend-client";
-import { ACCESS_COOKIE, REFRESH_COOKIE } from "@/lib/session";
+import { ACCESS_COOKIE, REFRESH_COOKIE, isMobileClient } from "@/lib/session";
 
-export async function POST() {
-  const store = await cookies();
-  const refreshToken = store.get(REFRESH_COOKIE)?.value;
+async function readRefreshToken(req: NextRequest): Promise<string | undefined> {
+  if (isMobileClient(req)) {
+    try {
+      const body = (await req.json()) as { refresh_token?: unknown };
+      return typeof body.refresh_token === "string" ? body.refresh_token : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  return (await cookies()).get(REFRESH_COOKIE)?.value;
+}
+
+export async function POST(req: NextRequest) {
+  const refreshToken = await readRefreshToken(req);
 
   // Best-effort: revoke server-side if we still have a refresh token, but
   // clear the browser's cookies regardless — the user must be able to log
