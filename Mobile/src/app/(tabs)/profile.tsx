@@ -18,8 +18,9 @@ function Row({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; l
   );
 }
 
-/** Keyed by the saved name in the parent, so it re-initialises from props
- * instead of syncing state in an effect. */
+/** Keyed by the user id in the parent: it starts from the saved name without
+ * syncing state in an effect, and keeps its success message after a save
+ * (re-keying on the name would remount it and drop the message). */
 function NameForm({ initial }: { initial: string }) {
   const update = useUpdateProfile();
   const [name, setName] = React.useState(initial);
@@ -90,7 +91,7 @@ export default function ProfileScreen() {
         />
       </Card>
 
-      <NameForm key={p.full_name} initial={p.full_name} />
+      <NameForm key={p.id} initial={p.full_name} />
 
       <Card style={{ gap: 0, paddingVertical: space(1) }}>
         <Row icon="key-outline" label="Đổi mật khẩu" onPress={() => router.push("/change-password")} />

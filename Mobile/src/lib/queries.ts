@@ -67,7 +67,15 @@ export function useLessons(filter: LessonFilter) {
       if (filter.q) p.set("q", filter.q);
       return api.get<LessonPage>(`/api/lessons?${p}`);
     },
-    getNextPageParam: (last) => (last.page * last.size < last.total ? last.page + 1 : undefined),
+    // Content Service currently reports `total` as the size of the returned
+    // page, so a full page is the only reliable "there may be more" signal.
+    getNextPageParam: (last) => (last.items.length >= PAGE_SIZE ? last.page + 1 : undefined),
+    // It also lists DRAFT/PENDING/REJECTED lessons to everyone; students
+    // should only ever see published ones.
+    select: (data) => ({
+      ...data,
+      pages: data.pages.map((pg) => ({ ...pg, items: pg.items.filter((l) => l.status === "published") })),
+    }),
     staleTime: 60 * 1000,
   });
 }
