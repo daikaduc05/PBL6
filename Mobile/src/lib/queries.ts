@@ -1,0 +1,260 @@
+// Data hooks — same endpoints and query keys as Frontend/src/hooks/*.
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, refreshSession } from "@/lib/api";
+import type {
+  AnswerSubmit,
+  CategoryTree,
+  CheckoutResponse,
+  FavoritesResponse,
+  HistoryItem,
+  Lesson,
+  LessonLevel,
+  LessonPage,
+  MediaAsset,
+  NotificationPage,
+  NotificationSettings,
+  PlanCode,
+  Quiz,
+  QuizResult,
+  UserProfile,
+} from "@/types/api";
+
+// ---- account ------------------------------------------------------------------
+export function useProfile() {
+  return useQuery({ queryKey: ["profile"], queryFn: () => api.get<UserProfile>("/api/users/me") });
+}
+
+export function useUpdateProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (full_name: string) => api.patch<UserProfile>("/api/users/me", { full_name }),
+    onSuccess: (p) => qc.setQueryData(["profile"], p),
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (body: { current_password: string; new_password: string }) =>
+      api.post<void>("/api/users/me/change-password", body),
+  });
+}
+
+// ---- content ------------------------------------------------------------------
+export function useCategories() {
+  return useQuery({
+    queryKey: ["categories"],
+    queryFn: () => api.get<CategoryTree[]>("/api/categories"),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export interface LessonFilter {
+  category_id?: string;
+  level?: LessonLevel | "all";
+  q?: string;
+}
+
+const PAGE_SIZE = 20;
+
+export function useLessons(filter: LessonFilter) {
+  return useInfiniteQuery({
+    queryKey: ["lessons", filter],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      const p = new URLSearchParams({ page: String(pageParam), size: String(PAGE_SIZE) });
+      if (filter.category_id) p.set("category_id", filter.category_id);
+      if (filter.level && filter.level !== "all") p.set("level", filter.level);
+      if (filter.q) p.set("q", filter.q);
+      return api.get<LessonPage>(`/api/lessons?${p}`);
+    },
+    // Content Service currently reports `total` as the size of the returned
+    // page, so a full page is the only reliable "there may be more" signal.
+    getNextPageParam: (last) => (last.items.length >= PAGE_SIZE ? last.page + 1 : undefined),
+    // It also lists DRAFT/PENDING/REJECTED lessons to everyone; students
+    // should only ever see published ones.
+    select: (data) => ({
+      ...data,
+      pages: data.pages.map((pg) => ({ ...pg, items: pg.items.filter((l) => l.status === "published") })),
+    }),
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useLesson(id: string) {
+  return useQuery({
+    queryKey: ["lesson", id],
+    queryFn: () => api.get<Lesson>(`/api/lessons/${id}`),
+    enabled: Boolean(id),
+  });
+}
+
+export function useLessonMedia(id: string) {
+  return useQuery({
+    queryKey: ["lesson-media", id],
+    queryFn: () => api.get<MediaAsset[]>(`/api/media/lessons/${id}`),
+    enabled: Boolean(id),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+// ---- learning -----------------------------------------------------------------
+export function useHistory() {
+  return useQuery({
+    queryKey: ["history"],
+    queryFn: () => api.get<HistoryItem[]>("/api/learning/me/attempts"),
+  });
+}
+
+export function useFavorites() {
+  return useQuery({
+    queryKey: ["favorites"],
+    queryFn: () => api.get<FavoritesResponse>("/api/learning/favorites"),
+  });
+}
+
+export function useFavoriteStatus(lessonId: string) {
+  return useQuery({
+    queryKey: ["favorite-status", lessonId],
+    queryFn: () =>
+      api.get<{ lesson_id: string; is_favorite: boolean }>(`/api/learning/favorites/${lessonId}`),
+  });
+}
+
+export function useToggleFavorite(lessonId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (isFavorite: boolean) => {
+      if (isFavorite) await api.del(`/api/learning/favorites/${lessonId}`);
+      else await api.post(`/api/learning/favorites/${lessonId}`);
+      return !isFavorite;
+    },
+    onSuccess: (now) => {
+      qc.setQueryData(["favorite-status", lessonId], { lesson_id: lessonId, is_favorite: now });
+      qc.invalidateQueries({ queryKey: ["favorites"] });
+    },
+  });
+}
+
+/** Same lookup as the web quiz page: by lesson id first, then as a quiz id. */
+export function useLessonQuiz(lessonId: string) {
+  return useQuery({
+    queryKey: ["quiz-by-lesson", lessonId],
+    queryFn: async () => {
+      try {
+        return await api.get<Quiz>(`/api/quizzes/lesson/${lessonId}`);
+      } catch {
+        return await api.get<Quiz>(`/api/quizzes/${lessonId}`);
+      }
+    },
+    enabled: Boolean(lessonId),
+  });
+}
+
+export function useSubmitQuiz() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { quizId: string; answers: AnswerSubmit[]; duration_seconds: number }) =>
+      api.post<QuizResult>(`/api/quizzes/${v.quizId}/submit`, {
+        answers: v.answers,
+        duration_seconds: v.duration_seconds,
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["history"] }),
+  });
+}
+
+// ---- payment ------------------------------------------------------------------
+export function useCheckout() {
+  return useMutation({
+    mutationFn: (plan_code: PlanCode) => api.post<CheckoutResponse>("/api/payments/checkout", { plan_code }),
+  });
+}
+
+/** Polls /users/me while waiting for the SePay webhook to flip is_vip
+ * (webhook -> outbox -> RabbitMQ -> account). Once VIP, refreshes the token
+ * pair so the JWT's `tier` claim becomes "vip" and VIP lessons unlock. */
+export function useVipWatch(enabled: boolean) {
+  const qc = useQueryClient();
+  return useQuery({
+    queryKey: ["profile", "vip-watch"],
+    queryFn: async () => {
+      const p = await api.get<UserProfile>("/api/users/me");
+      if (p.is_vip) {
+        await refreshSession();
+        qc.setQueryData(["profile"], p);
+        qc.invalidateQueries({ queryKey: ["lesson"] });
+      }
+      return p;
+    },
+    enabled,
+    refetchInterval: (q) => (q.state.data?.is_vip ? false : 3000),
+  });
+}
+
+// ---- notifications ------------------------------------------------------------
+const NOTI_KEY = ["notifications"] as const;
+
+export function useNotifications(unreadOnly: boolean) {
+  return useInfiniteQuery({
+    queryKey: [...NOTI_KEY, { unreadOnly }],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
+      api.get<NotificationPage>(
+        `/api/notifications?${new URLSearchParams({
+          page: String(pageParam),
+          size: "20",
+          unread_only: String(unreadOnly),
+        })}`,
+      ),
+    getNextPageParam: (last) => (last.page * last.size < last.total ? last.page + 1 : undefined),
+  });
+}
+
+export function useUnreadCount(enabled: boolean) {
+  return useQuery({
+    queryKey: [...NOTI_KEY, "unread"],
+    queryFn: () => api.get<NotificationPage>("/api/notifications?page=1&size=1&unread_only=false"),
+    select: (d) => d.unread_count,
+    enabled,
+    refetchInterval: 60 * 1000,
+  });
+}
+
+export function useMarkRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.patch<void>(`/api/notifications/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: NOTI_KEY }),
+  });
+}
+
+export function useMarkAllRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<{ updated: number }>("/api/notifications/read-all"),
+    onSuccess: () => qc.invalidateQueries({ queryKey: NOTI_KEY }),
+  });
+}
+
+export function useDeleteNotification() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.del<void>(`/api/notifications/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: NOTI_KEY }),
+  });
+}
+
+export function useNotificationSettings() {
+  return useQuery({
+    queryKey: ["notification-settings"],
+    queryFn: () => api.get<NotificationSettings>("/api/notifications/settings"),
+  });
+}
+
+export function useUpdateNotificationSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { enable_daily_reminder: boolean; reminder_hour: number }) =>
+      api.put<NotificationSettings>("/api/notifications/settings", body),
+    onSuccess: (s) => qc.setQueryData(["notification-settings"], s),
+  });
+}

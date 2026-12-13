@@ -1,6 +1,6 @@
 import "server-only";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { jwtVerify } from "jose";
 import type { TokenPair } from "@/types/api";
 
@@ -52,14 +52,33 @@ function secretKey() {
   return new TextEncoder().encode(secret);
 }
 
-/** Verifies the access-token cookie server-side. Returns null for a
- * missing, expired or tampered token — callers treat that as "not logged
- * in," same as a 401 would. This app does its own verification instead of
- * trusting a gateway because there is no gateway yet (T08/T09) — see
- * .env.example. */
+/** Header the mobile app sends so auth routes return the token pair in the
+ * response body instead of writing httpOnly cookies (a native app has no
+ * cookie jar it can rely on). Web requests never send it. */
+export const MOBILE_CLIENT_HEADER = "x-client";
+
+export function isMobileClient(req: Request): boolean {
+  return req.headers.get(MOBILE_CLIENT_HEADER) === "mobile";
+}
+
+/** Access token for this request: `Authorization: Bearer` (mobile app)
+ * first, then the httpOnly cookie (web). */
+async function readAccessToken(): Promise<string | undefined> {
+  const auth = (await headers()).get("authorization");
+  if (auth?.toLowerCase().startsWith("bearer ")) {
+    const bearer = auth.slice(7).trim();
+    if (bearer) return bearer;
+  }
+  return (await cookies()).get(ACCESS_COOKIE)?.value;
+}
+
+/** Verifies the access token server-side — from the Bearer header for the
+ * mobile app or the cookie for the web. Returns null for a missing, expired
+ * or tampered token — callers treat that as "not logged in," same as a 401
+ * would. Either way the token is verified here, in the BFF, before any
+ * identity header is forwarded to a service. */
 export async function getSession(): Promise<SessionUser | null> {
-  const store = await cookies();
-  const token = store.get(ACCESS_COOKIE)?.value;
+  const token = await readAccessToken();
   if (!token) return null;
 
   try {
