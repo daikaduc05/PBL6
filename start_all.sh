@@ -12,6 +12,7 @@ CLR_LEARNING='\033[1;33m'     # Yellow
 CLR_PAYMENT='\033[1;35m'      # Magenta
 CLR_NOTIF='\033[1;34m'        # Blue
 CLR_FRONTEND='\033[1;37m'     # White/Bold
+CLR_GATEWAY='\033[1;31m'      # Red
 CLR_INFO='\033[0;36m'
 CLR_SUCCESS='\033[0;32m'
 CLR_WARN='\033[0;33m'
@@ -49,8 +50,8 @@ else
 fi
 
 # 2. Dọn dẹp các tiến trình cũ đang chiếm cổng nếu có
-echo -e "${CLR_INFO}🔍 Kiểm tra và giải phóng các cổng (3000, 8001 - 8005)...${NC}"
-PORTS=(3000 8001 8002 8003 8004 8005)
+echo -e "${CLR_INFO}🔍 Kiểm tra và giải phóng các cổng (3000, 8000 - 8005)...${NC}"
+PORTS=(3000 8000 8001 8002 8003 8004 8005)
 for port in "${PORTS[@]}"; do
   pids=$(lsof -ti :"$port" 2>/dev/null || true)
   if [ -n "$pids" ]; then
@@ -66,6 +67,7 @@ done
 > "$LOG_DIR/payment.log"
 > "$LOG_DIR/notification.log"
 > "$LOG_DIR/frontend.log"
+> "$LOG_DIR/gateway.log"
 
 # Mảng lưu trữ PID để dọn dẹp khi thoát
 PIDS=()
@@ -90,7 +92,7 @@ cleanup() {
 
   # Đợi nhẹ rồi giải phóng triệt để cổng
   sleep 1
-  for port in 3000 8001 8002 8003 8004 8005; do
+  for port in "${PORTS[@]}"; do
     lsof -ti :"$port" 2>/dev/null | xargs kill -9 2>/dev/null || true
   done
 
@@ -154,6 +156,16 @@ PIDS+=("$PID_NOTIF")
 echo "$PID_NOTIF" > "$LOG_DIR/notification.pid"
 echo -e "   ${CLR_NOTIF}● Notification Service${NC} đang khởi chạy trên cổng ${BOLD}8005${NC} (PID: $PID_NOTIF)"
 
+# API Gateway (Port 8000) — Frontend gọi mọi API qua đây (GATEWAY_URL)
+(
+  cd "$ROOT_DIR/Backend/services/gateway"
+  exec "$UV" run uvicorn gateway.main:app --host 127.0.0.1 --port 8000
+) > "$LOG_DIR/gateway.log" 2>&1 &
+PID_GATEWAY=$!
+PIDS+=("$PID_GATEWAY")
+echo "$PID_GATEWAY" > "$LOG_DIR/gateway.pid"
+echo -e "   ${CLR_GATEWAY}● API Gateway${NC}          đang khởi chạy trên cổng ${BOLD}8000${NC} (PID: $PID_GATEWAY)"
+
 # 4. Khởi chạy Frontend Next.js (Port 3000)
 echo -e "${CLR_INFO}🌐 Đang khởi động Frontend (Next.js)...${NC}"
 (
@@ -188,6 +200,7 @@ echo -e "${CLR_SUCCESS}=========================================================
 echo -e "${BOLD}${CLR_SUCCESS}🎉 TẤT CẢ CÁC SERVICE ĐÃ SẴN SÀNG HOẠT ĐỘNG!${NC}"
 echo -e "${CLR_SUCCESS}======================================================================${NC}"
 echo -e "  ${BOLD}🌐 Frontend Web App:${NC}       ${CLR_INFO}http://localhost:3000${NC}"
+echo -e "  ${BOLD}🚪 API Gateway:${NC}            ${CLR_GATEWAY}http://localhost:8000/docs${NC}"
 echo -e "  ${BOLD}👤 Account Service:${NC}        ${CLR_ACCOUNT}http://localhost:8001/docs${NC}"
 echo -e "  ${BOLD}📚 Content Service:${NC}        ${CLR_CONTENT}http://localhost:8002/docs${NC}"
 echo -e "  ${BOLD}🧠 Learning Service:${NC}       ${CLR_LEARNING}http://localhost:8003/docs${NC}"
@@ -213,6 +226,9 @@ tail -n 0 -f "$LOG_DIR/payment.log"      | awk -v clr="$CLR_PAYMENT" '{print clr
 TAIL_PIDS+=($!)
 
 tail -n 0 -f "$LOG_DIR/notification.log" | awk -v clr="$CLR_NOTIF" '{print clr "[NOTIF]       \033[0m " $0; fflush()}' &
+TAIL_PIDS+=($!)
+
+tail -n 0 -f "$LOG_DIR/gateway.log"      | awk -v clr="$CLR_GATEWAY" '{print clr "[GATEWAY]     \033[0m " $0; fflush()}' &
 TAIL_PIDS+=($!)
 
 tail -n 0 -f "$LOG_DIR/frontend.log"     | awk -v clr="$CLR_FRONTEND" '{print clr "[FRONTEND]    \033[0m " $0; fflush()}' &

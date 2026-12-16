@@ -45,7 +45,7 @@ Six independently deployable services behind a single gateway. Each business ser
 
 | Code | Service | Port | Owner | Database | Responsibility |
 |---|---|---|---|---|---|
-| M1 | `gateway` | 8000 | Đức | — (stateless) | Routing, JWT verification, RBAC pre-check, rate limiting, security headers, admin statistics fan-out |
+| M1 | `gateway` | 8000 | Đức | — (stateless) | Routing, JWT verification, RBAC pre-check, rate limiting, security headers, admin statistics fan-out — see [services/gateway/README.md](services/gateway/README.md) |
 | M3 | `account` | 8001 | Long | `account_db` | Register / login / refresh, RBAC, student & editor management, VIP lifecycle, search |
 | M5 | `content` | 8002 | Hà | `content_db` | Category & lesson CRUD, difficulty levels, S3 media, full-text search, DRAFT→PENDING→PUBLISHED moderation |
 | M6 | `learning` | 8003 | Hà | `learning_db` | Quizzes, auto-grading, attempt history, favorites, comments, `last-activity` internal API |
@@ -275,7 +275,7 @@ GET    /api/v1/lessons/recommended        authenticated
 GET    /api/v1/admin/stats                admin          gateway fan-out
 ```
 
-Every service exposes `GET /health` (liveness) and `GET /health/ready` (database + broker reachable). The gateway aggregates all six OpenAPI schemas at `/docs` (task T07).
+Every service exposes `GET /health` (liveness) and `GET /health/ready` (database + broker reachable). The gateway's `GET /health/ready` aggregates every service's health (task T07); merging the six OpenAPI schemas into one `/docs` is not built yet — each service still serves its own.
 
 ---
 
@@ -398,14 +398,14 @@ The `syntax` job exists so an obvious typo fails in seconds rather than after a 
 - [ ] Passwords hashed with bcrypt, cost ≥ 12. Never logged.
 - [ ] JWT secret ≥ 32 random bytes, different per environment.
 - [ ] Refresh tokens stored hashed, rotated on use, revoked on logout.
-- [ ] Rate limit at the gateway: 100 req/min/IP globally, 5 req/min/IP on `/auth/login` (task T10).
-- [ ] Security headers at the gateway: `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Strict-Transport-Security`, `Referrer-Policy`.
+- [x] Rate limit at the gateway: 100 req/min/IP globally (task T10). The stricter 5 req/min/IP on `/auth/login` is not built yet.
+- [x] Security headers at the gateway: `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Strict-Transport-Security` (production only), `Referrer-Policy`.
 - [ ] CORS allow-list is explicit — never `*` together with credentials.
 - [ ] SQL only through SQLAlchemy parameter binding; no f-string queries.
 - [ ] Payment webhooks verify the provider signature **before** parsing the body, and are idempotent on `provider_txn_ref`.
 - [ ] S3 uploads use presigned URLs with a content-type restriction and a 10 MB cap.
 - [ ] Quiz answers stripped in the response schema, not in the frontend.
-- [ ] Internal endpoints (`/internal/*`) rejected by Nginx when the request originates outside the Docker network.
+- [x] Internal endpoints are not reachable from outside: the gateway routes only `/api/v1/*`, and secret-only endpoints under it are blocked (`services/gateway/src/gateway/routing.py`, `_BLOCKED`). Services have no host ports in `docker-compose.prod.yml`.
 
 ---
 
