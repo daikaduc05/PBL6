@@ -10,6 +10,7 @@ export interface AdminStatsResponse {
     pending: number;
     draft: number;
     rejected: number;
+    vip: number;
   };
   categories: {
     total: number;
@@ -19,6 +20,12 @@ export interface AdminStatsResponse {
     vip: number;
     locked: number;
   };
+  editors: {
+    total: number;
+  };
+  /** Sections the gateway could not fetch (that service was down); their
+   * numbers above are zeros, not real counts. */
+  unavailable: string[];
 }
 
 export function useAdminStats() {

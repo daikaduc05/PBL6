@@ -1,24 +1,28 @@
 import { NextRequest } from "next/server";
 
-const PAYMENT_BASE = process.env.PAYMENT_SERVICE_URL ?? "http://localhost:8004/api/v1";
+const GATEWAY_BASE =
+  (process.env.GATEWAY_URL ?? "http://localhost:8000").replace(/\/$/, "") + "/api/v1";
 const BACKEND_TIMEOUT_MS = Number(process.env.BACKEND_TIMEOUT_MS ?? "8000");
 
-/** Forwards incoming SePay webhook calls (preserving raw body & HMAC signature
- * headers) through the BFF Gateway to `payment-service:8004`, so a single
- * tunnel or ingress pointing at Frontend (:3000) can also deliver webhooks. */
+/** Forwards incoming SePay webhook calls (preserving the raw body and HMAC
+ * signature headers) to the API gateway, which routes them to
+ * payment-service — so one tunnel pointing at this app (:3000) also
+ * delivers webhooks. The raw body is passed through untouched: re-encoding
+ * it would break the signature. */
 export async function POST(req: NextRequest) {
   const rawBody = await req.text();
-  const signature = req.headers.get("x-sepay-signature") ?? "";
-  const timestamp = req.headers.get("x-sepay-timestamp") ?? "";
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "x-sepay-signature": req.headers.get("x-sepay-signature") ?? "",
+    "x-sepay-timestamp": req.headers.get("x-sepay-timestamp") ?? "",
+  };
+  const clientIp = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for");
+  if (clientIp) headers["X-Forwarded-For"] = clientIp;
 
   try {
-    const res = await fetch(`${PAYMENT_BASE}/payments/webhook/sepay`, {
+    const res = await fetch(`${GATEWAY_BASE}/payments/webhook/sepay`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-sepay-signature": signature,
-        "x-sepay-timestamp": timestamp,
-      },
+      headers,
       body: rawBody,
       cache: "no-store",
       signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
@@ -42,4 +46,3 @@ export async function POST(req: NextRequest) {
     );
   }
 }
-

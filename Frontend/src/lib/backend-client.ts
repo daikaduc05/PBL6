@@ -1,16 +1,15 @@
 import "server-only";
 
+import { headers as requestHeaders } from "next/headers";
 import type { ApiError } from "@/types/api";
 import { getSession, type SessionUser } from "@/lib/session";
 
-const ACCOUNT_BASE = process.env.ACCOUNT_SERVICE_URL ?? "http://localhost:8001/api/v1";
-const CONTENT_BASE = process.env.CONTENT_SERVICE_URL ?? "http://localhost:8002/api/v1";
-const LEARNING_BASE = process.env.LEARNING_SERVICE_URL ?? "http://localhost:8003/api/v1";
-const PAYMENT_BASE = process.env.PAYMENT_SERVICE_URL ?? "http://localhost:8004/api/v1";
-const NOTIFICATION_BASE = process.env.NOTIFICATION_SERVICE_URL ?? "http://localhost:8005/api/v1";
-const INTERNAL_API_SECRET =
-  process.env.INTERNAL_API_SECRET ??
-  (process.env.NODE_ENV === "production" ? "" : "pbl6-internal-gateway-secret");
+// Every backend call goes through the API gateway (Backend/services/gateway).
+// It verifies the access token, applies RBAC and rate limiting, and is the
+// only thing that tells a service who the caller is — this app no longer
+// knows the services' addresses or the internal secret.
+const GATEWAY_BASE =
+  (process.env.GATEWAY_URL ?? "http://localhost:8000").replace(/\/$/, "") + "/api/v1";
 const BACKEND_TIMEOUT_MS = Number(process.env.BACKEND_TIMEOUT_MS ?? "8000");
 
 export class BackendError extends Error {
@@ -32,27 +31,41 @@ interface CallOptions {
   accessToken?: string;
 }
 
-/** Server-only fetch wrapper for calling account/payment directly — this
- * app's route handlers stand in for the not-yet-built gateway (T08/T09),
- * so THEY are what forwards X-User-Id/X-User-Roles (backend.md §7),
- * exactly like a gateway would. Never call this from a Client Component. */
-async function call<T>(base: string, path: string, opts: CallOptions = {}): Promise<T> {
+/** The browser's address, so the gateway rate-limits per visitor rather
+ * than per BFF container. Cloudflare's tunnel sets CF-Connecting-IP and
+ * overwrites any value a client sends; otherwise pass on X-Forwarded-For
+ * and let the gateway pick the right hop. Null outside a request (build). */
+async function forwardedFor(): Promise<string | null> {
+  try {
+    const incoming = await requestHeaders();
+    return (
+      incoming.get("cf-connecting-ip") ??
+      incoming.get("x-forwarded-for") ??
+      incoming.get("x-real-ip")
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** Server-only fetch wrapper for calling the backend through the gateway.
+ * Never call this from a Client Component. */
+async function call<T>(path: string, opts: CallOptions = {}): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    "X-Internal-Secret": INTERNAL_API_SECRET,
   };
-  if (opts.user) {
-    headers["X-User-Id"] = opts.user.userId;
-    headers["X-User-Roles"] = opts.user.roles.join(",");
-    headers["X-User-Tier"] = opts.user.tier;
+  const token = opts.accessToken ?? opts.user?.accessToken;
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
   }
-  if (opts.accessToken) {
-    headers.Authorization = `Bearer ${opts.accessToken}`;
+  const clientIp = await forwardedFor();
+  if (clientIp) {
+    headers["X-Forwarded-For"] = clientIp;
   }
 
   let res: Response;
   try {
-    res = await fetch(`${base}${path}`, {
+    res = await fetch(`${GATEWAY_BASE}${path}`, {
       method: opts.method ?? "GET",
       headers,
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
@@ -92,49 +105,53 @@ async function call<T>(base: string, path: string, opts: CallOptions = {}): Prom
   return (await res.json()) as T;
 }
 
+// One wrapper per service keeps call sites readable ("which context owns
+// this?"), but they all go to the gateway, which routes by path.
 export const accountApi = {
-  get: <T>(path: string, opts?: CallOptions) => call<T>(ACCOUNT_BASE, path, opts),
+  get: <T>(path: string, opts?: CallOptions) => call<T>(path, opts),
   post: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(ACCOUNT_BASE, path, { ...opts, method: "POST", body }),
+    call<T>(path, { ...opts, method: "POST", body }),
   put: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(ACCOUNT_BASE, path, { ...opts, method: "PUT", body }),
+    call<T>(path, { ...opts, method: "PUT", body }),
   patch: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(ACCOUNT_BASE, path, { ...opts, method: "PATCH", body }),
+    call<T>(path, { ...opts, method: "PATCH", body }),
 };
 
 export const contentApi = {
-  get: <T>(path: string, opts?: CallOptions) => call<T>(CONTENT_BASE, path, opts),
+  get: <T>(path: string, opts?: CallOptions) => call<T>(path, opts),
   post: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(CONTENT_BASE, path, { ...opts, method: "POST", body }),
+    call<T>(path, { ...opts, method: "POST", body }),
   put: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(CONTENT_BASE, path, { ...opts, method: "PUT", body }),
+    call<T>(path, { ...opts, method: "PUT", body }),
   patch: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(CONTENT_BASE, path, { ...opts, method: "PATCH", body }),
-  delete: <T>(path: string, opts?: CallOptions) =>
-    call<T>(CONTENT_BASE, path, { ...opts, method: "DELETE" }),
+    call<T>(path, { ...opts, method: "PATCH", body }),
+  delete: <T>(path: string, opts?: CallOptions) => call<T>(path, { ...opts, method: "DELETE" }),
 };
 
 export const learningApi = {
-  get: <T>(path: string, opts?: CallOptions) => call<T>(LEARNING_BASE, path, opts),
+  get: <T>(path: string, opts?: CallOptions) => call<T>(path, opts),
   post: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(LEARNING_BASE, path, { ...opts, method: "POST", body }),
-  delete: <T>(path: string, opts?: CallOptions) =>
-    call<T>(LEARNING_BASE, path, { ...opts, method: "DELETE" }),
+    call<T>(path, { ...opts, method: "POST", body }),
+  delete: <T>(path: string, opts?: CallOptions) => call<T>(path, { ...opts, method: "DELETE" }),
 };
 
 export const paymentApi = {
   post: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(PAYMENT_BASE, path, { ...opts, method: "POST", body }),
+    call<T>(path, { ...opts, method: "POST", body }),
 };
 
 export const notificationApi = {
-  get: <T>(path: string, opts?: CallOptions) => call<T>(NOTIFICATION_BASE, path, opts),
+  get: <T>(path: string, opts?: CallOptions) => call<T>(path, opts),
   put: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(NOTIFICATION_BASE, path, { ...opts, method: "PUT", body }),
+    call<T>(path, { ...opts, method: "PUT", body }),
   patch: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(NOTIFICATION_BASE, path, { ...opts, method: "PATCH", body }),
-  del: <T>(path: string, opts?: CallOptions) =>
-    call<T>(NOTIFICATION_BASE, path, { ...opts, method: "DELETE" }),
+    call<T>(path, { ...opts, method: "PATCH", body }),
+  del: <T>(path: string, opts?: CallOptions) => call<T>(path, { ...opts, method: "DELETE" }),
+};
+
+/** Endpoints the gateway answers itself rather than proxying (T11). */
+export const gatewayApi = {
+  get: <T>(path: string, opts?: CallOptions) => call<T>(path, opts),
 };
 
 const UNAUTHORIZED_BODY = {
