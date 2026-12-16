@@ -60,14 +60,17 @@ def verify_signature(
 
 _CONTENT_PREFIX = "VIP"
 _CONTENT_RE = re.compile(rf"{_CONTENT_PREFIX}([0-9a-fA-F]{{32}})")
+# SePay only receives balance notifications for some banks (VietinBank)
+# when the transfer content starts with this keyword.
+_SEPAY_KEYWORD = "SEVQR"
 
 
 def transfer_content_for(transaction_id: uuid.UUID) -> str:
-    """Letters/digits only (VietQR's own requirement) and globally unique
-    since it embeds the transaction's own id — matching an incoming
-    webhook back to a transaction is then a plain substring search, no
-    separate reference table needed."""
-    return f"{_CONTENT_PREFIX}{transaction_id.hex}"
+    """Starts with SePay's SEVQR keyword, then letters/digits only (VietQR's
+    own requirement), globally unique since it embeds the transaction's own
+    id — matching an incoming webhook back to a transaction is then a plain
+    substring search, no separate reference table needed."""
+    return f"{_SEPAY_KEYWORD} {_CONTENT_PREFIX}{transaction_id.hex}"
 
 
 def extract_transaction_id(text: str) -> uuid.UUID | None:
