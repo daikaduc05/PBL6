@@ -12,6 +12,8 @@ import uuid
 from pbl6_common.events import EventEnvelope
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from account.events.publisher import RabbitEventPublisher
+from account.repositories.outbox_repository import OutboxRepository
 from account.repositories.processed_event_repository import ProcessedEventRepository
 from account.repositories.user_repository import UserRepository
 from account.services.vip_grant_service import VipGrantService
@@ -33,12 +35,17 @@ def make_payment_succeeded_handler(session_factory: async_sessionmaker[AsyncSess
             service = VipGrantService(
                 users=UserRepository(session),
                 processed_events=ProcessedEventRepository(session),
+                # Outbox-backed: a compensation event is committed together
+                # with processed_events, in the same transaction.
+                publisher=RabbitEventPublisher(None, outbox=OutboxRepository(session)),
             )
+            raw_txn = data.get("transaction_id")
             await service.handle_payment_succeeded(
                 event_id=envelope.event_id,
                 event_type=envelope.event_type,
                 user_id=uuid.UUID(str(data["user_id"])),
                 duration_days=int(data["duration_days"]),
+                transaction_id=uuid.UUID(str(raw_txn)) if raw_txn else None,
             )
             await session.commit()
 

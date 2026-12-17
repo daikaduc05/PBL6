@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from payment.config import PaymentSettings
@@ -74,4 +75,5 @@ async def test_build_payment_info_qr_url_carries_account_bank_amount_and_content
     assert info["qr_code_url"].startswith("https://vietqr.app/img?")
     assert "acc=000111222333" in info["qr_code_url"]
     assert "bank=TESTBANK" in info["qr_code_url"]
-    assert info["transfer_content"] in info["qr_code_url"]
+    query = parse_qs(urlparse(info["qr_code_url"]).query)
+    assert query["des"] == [info["transfer_content"]]
