@@ -3,11 +3,10 @@ import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-import aio_pika
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from pbl6_common.errors import register_exception_handlers
-from pbl6_common.events import consume_forever, declare_consumer_topology
+from pbl6_common.events import connect_with_retry, consume_forever, declare_consumer_topology
 from pbl6_common.logging import RequestIdMiddleware, configure_logging
 
 from notification.api.v1.notifications import router as notifications_router
@@ -39,7 +38,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     connection = None
     consumer_task = None
     try:
-        connection = await aio_pika.connect_robust(settings.rabbitmq_url, timeout=5)
+        connection = await connect_with_retry(settings.rabbitmq_url)
         channel, queue = await declare_consumer_topology(
             connection, queue_name=QUEUE_NAME, routing_keys=ROUTING_KEYS
         )

@@ -2,11 +2,11 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-import aio_pika
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from pbl6_common.errors import register_exception_handlers
+from pbl6_common.events import connect_with_retry
 from pbl6_common.events.publisher import get_exchange, publish_envelope
 from pbl6_common.logging import RequestIdMiddleware, configure_logging
 
@@ -25,7 +25,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     scheduler = None
 
     try:
-        connection = await aio_pika.connect_robust(settings.rabbitmq_url, timeout=5)
+        connection = await connect_with_retry(settings.rabbitmq_url)
         exchange = await get_exchange(connection)
 
         async def tick() -> None:
