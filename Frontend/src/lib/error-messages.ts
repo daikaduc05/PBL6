@@ -7,6 +7,9 @@ const MESSAGES: Record<string, string> = {
   CONFLICT: "Email này đã được đăng ký.",
   FORBIDDEN: "Bạn không có quyền thực hiện thao tác này.",
   VALIDATION_ERROR: "Thông tin nhập chưa hợp lệ, vui lòng kiểm tra lại.",
+  RATE_LIMITED: "Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.",
+  SERVICE_UNAVAILABLE: "Dịch vụ đang tạm gián đoạn, vui lòng thử lại sau ít phút.",
+  GATEWAY_TIMEOUT: "Hệ thống phản hồi chậm, vui lòng thử lại.",
 };
 
 export function errorMessageFor(code: string | undefined): string {

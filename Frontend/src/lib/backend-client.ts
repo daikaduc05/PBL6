@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { ApiError } from "@/types/api";
+import { breakerFor, isServiceFailure } from "@/lib/circuit-breaker";
 import { getSession, type SessionUser } from "@/lib/session";
 
 const ACCOUNT_BASE = process.env.ACCOUNT_SERVICE_URL ?? "http://localhost:8001/api/v1";
@@ -50,6 +51,20 @@ async function call<T>(base: string, path: string, opts: CallOptions = {}): Prom
     headers.Authorization = `Bearer ${opts.accessToken}`;
   }
 
+  // One circuit breaker per backend service: once a service has failed
+  // repeatedly, answer 503 at once instead of making every request wait for
+  // the timeout of a service that is already down.
+  const breaker = breakerFor(base);
+  try {
+    breaker.beforeCall();
+  } catch {
+    throw new BackendError(
+      503,
+      "SERVICE_UNAVAILABLE",
+      "Dịch vụ đang tạm ngưng, hệ thống sẽ tự thử lại sau ít giây.",
+    );
+  }
+
   let res: Response;
   try {
     res = await fetch(`${base}${path}`, {
@@ -60,6 +75,7 @@ async function call<T>(base: string, path: string, opts: CallOptions = {}): Prom
       signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
     });
   } catch (err) {
+    breaker.onFailure();
     if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
       throw new BackendError(
         504,
@@ -73,6 +89,9 @@ async function call<T>(base: string, path: string, opts: CallOptions = {}): Prom
       "Không thể kết nối tới dịch vụ xử lý. Vui lòng thử lại sau.",
     );
   }
+
+  if (isServiceFailure(res.status)) breaker.onFailure();
+  else breaker.onSuccess();
 
   if (!res.ok) {
     let parsed: ApiError | null = null;
