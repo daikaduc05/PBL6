@@ -81,7 +81,11 @@ def test_transfer_content_round_trips_through_extract():
     content = sepay.transfer_content_for(transaction_id)
 
     assert sepay.extract_transaction_id(content) == transaction_id
-    assert content.isalnum()  # VietQR's own requirement: letters/digits only
+    # SePay only sees VietinBank transfers whose content starts with SEVQR;
+    # the rest stays letters/digits only (VietQR's own requirement).
+    keyword, code = content.split(" ")
+    assert keyword == "SEVQR"
+    assert code.isalnum()
 
 
 def test_extract_transaction_id_finds_the_code_inside_a_longer_string():

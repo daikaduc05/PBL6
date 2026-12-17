@@ -38,7 +38,9 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 PAYMENT_METHODS = ("SEPAY",)
-STATUSES = ("PENDING", "SUCCESS", "FAILED")
+# REFUND_PENDING (migration 0006): compensating state of the VIP saga — the
+# money arrived but VIP could not be granted, so it must be returned.
+STATUSES = ("PENDING", "SUCCESS", "FAILED", "REFUND_PENDING")
 
 
 def _sql_in_list(values: tuple[str, ...]) -> str:

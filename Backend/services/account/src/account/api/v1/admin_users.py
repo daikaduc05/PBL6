@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, Query, status
 from pbl6_common.deps import UserContext, require_role
 from pbl6_common.pagination import Paginated
 
-from account.deps import get_admin_user_service
+from account.deps import get_admin_user_service, get_audit_service
 from account.schemas.admin import (
     UpdateStatusRequest,
     UpdateStudentRequest,
@@ -28,6 +28,7 @@ from account.schemas.admin import (
 )
 from account.schemas.user import UserProfileResponse
 from account.services.admin_user_service import AdminUserService
+from account.services.audit_service import AuditService
 
 router = APIRouter(prefix="/admin/users", tags=["admin"])
 
@@ -62,10 +63,18 @@ async def get_student(
 async def update_student(
     user_id: uuid.UUID,
     body: UpdateStudentRequest,
-    _: UserContext = Depends(_require_admin),
+    admin: UserContext = Depends(_require_admin),
     svc: AdminUserService = Depends(get_admin_user_service),
+    audit: AuditService = Depends(get_audit_service),
 ):
-    return await svc.update_student(user_id, full_name=body.full_name)
+    return await audit.run(
+        actor_id=admin.user_id,
+        action="STUDENT_UPDATE",
+        target_type="USER",
+        target_id=user_id,
+        details={"full_name": body.full_name},
+        operation=lambda: svc.update_student(user_id, full_name=body.full_name),
+    )
 
 
 @router.patch("/{user_id}/status", response_model=UserProfileResponse)
@@ -74,9 +83,17 @@ async def update_student_status(
     body: UpdateStatusRequest,
     admin: UserContext = Depends(_require_admin),
     svc: AdminUserService = Depends(get_admin_user_service),
+    audit: AuditService = Depends(get_audit_service),
 ):
-    return await svc.set_status(
-        user_id, status=body.status, locked_by=uuid.UUID(admin.user_id), reason=body.reason
+    return await audit.run(
+        actor_id=admin.user_id,
+        action="STUDENT_STATUS_CHANGE",
+        target_type="USER",
+        target_id=user_id,
+        details={"status": body.status, "reason": body.reason},
+        operation=lambda: svc.set_status(
+            user_id, status=body.status, locked_by=uuid.UUID(admin.user_id), reason=body.reason
+        ),
     )
 
 
@@ -84,16 +101,37 @@ async def update_student_status(
 async def update_student_vip(
     user_id: uuid.UUID,
     body: UpdateStudentVipRequest,
-    _: UserContext = Depends(_require_admin),
+    admin: UserContext = Depends(_require_admin),
     svc: AdminUserService = Depends(get_admin_user_service),
+    audit: AuditService = Depends(get_audit_service),
 ):
-    return await svc.set_vip(user_id, is_vip=body.is_vip, vip_expired_at=body.vip_expired_at)
+    return await audit.run(
+        actor_id=admin.user_id,
+        action="STUDENT_VIP_CHANGE",
+        target_type="USER",
+        target_id=user_id,
+        details={
+            "is_vip": body.is_vip,
+            "vip_expired_at": body.vip_expired_at.isoformat() if body.vip_expired_at else None,
+        },
+        operation=lambda: svc.set_vip(
+            user_id, is_vip=body.is_vip, vip_expired_at=body.vip_expired_at
+        ),
+    )
 
 
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_student(
     user_id: uuid.UUID,
-    _: UserContext = Depends(_require_admin),
+    admin: UserContext = Depends(_require_admin),
     svc: AdminUserService = Depends(get_admin_user_service),
+    audit: AuditService = Depends(get_audit_service),
 ):
-    await svc.delete_student(user_id)
+    await audit.run(
+        actor_id=admin.user_id,
+        action="STUDENT_DELETE",
+        target_type="USER",
+        target_id=user_id,
+        details=None,
+        operation=lambda: svc.delete_student(user_id),
+    )

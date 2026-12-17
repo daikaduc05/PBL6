@@ -24,6 +24,11 @@ class AccountSettings(BaseServiceSettings):
 
     frontend_base_url: str = "http://localhost:3000"
 
+    # Brute-force protection: this many failed logins for one email within
+    # the window blocks further attempts for that email until it ends.
+    login_max_failures: int = 5
+    login_lock_seconds: int = 900
+
 
 @lru_cache
 def get_settings() -> AccountSettings:

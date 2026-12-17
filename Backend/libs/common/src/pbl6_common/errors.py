@@ -50,6 +50,13 @@ class ValidationError(AppError):
     code = "VALIDATION_ERROR"
 
 
+class TooManyRequestsError(AppError):
+    """Rate limit / brute-force protection (service policy)."""
+
+    status_code = 429
+    code = "RATE_LIMITED"
+
+
 _HTTP_STATUS_CODES: dict[int, str] = {
     400: "APP_ERROR",
     401: "UNAUTHORIZED",

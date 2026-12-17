@@ -3,15 +3,20 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-import aio_pika
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from pbl6_common.errors import register_exception_handlers
-from pbl6_common.events import consume_forever, declare_consumer_topology, get_exchange
+from pbl6_common.events import (
+    connect_with_retry,
+    consume_forever,
+    declare_consumer_topology,
+    get_exchange,
+)
 from pbl6_common.logging import RequestIdMiddleware, configure_logging
 
 from account.api.internal import router as internal_router
+from account.api.v1.admin_audit import router as admin_audit_router
 from account.api.v1.admin_editors import router as admin_editors_router
 from account.api.v1.admin_users import router as admin_users_router
 from account.api.v1.auth import router as auth_router
@@ -47,7 +52,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     exchange = None
 
     try:
-        connection = await aio_pika.connect_robust(settings.rabbitmq_url, timeout=5)
+        connection = await connect_with_retry(settings.rabbitmq_url)
         exchange = await get_exchange(connection)
         set_exchange(exchange)
 
@@ -98,6 +103,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(users_router, prefix="/api/v1")
     app.include_router(admin_users_router, prefix="/api/v1")
+    app.include_router(admin_audit_router, prefix="/api/v1")
     app.include_router(admin_editors_router, prefix="/api/v1")
     app.include_router(internal_router)
 
