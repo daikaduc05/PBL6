@@ -1,3 +1,13 @@
+# Database per service: one Postgres per business service, loopback only.
+# The init script in db/init creates the schema named after the service.
+x-service-db: &service-db
+  image: postgres:17-alpine
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+    interval: 5s
+    timeout: 5s
+    retries: 10
+
 services:
   redis:
     image: redis:7-alpine
@@ -25,6 +35,71 @@ services:
     environment:
       MP_MAX_MESSAGES: 500
 
+  account-db:
+    <<: *service-db
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_DB: account
+      POSTGRES_USER: pbl6_account
+      POSTGRES_PASSWORD: pbl6_account_dev
+    volumes:
+      - account_db_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+
+  content-db:
+    <<: *service-db
+    ports:
+      - "127.0.0.1:5434:5432"
+    environment:
+      POSTGRES_DB: content
+      POSTGRES_USER: pbl6_content
+      POSTGRES_PASSWORD: pbl6_content_dev
+    volumes:
+      - content_db_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+
+  learning-db:
+    <<: *service-db
+    ports:
+      - "127.0.0.1:5435:5432"
+    environment:
+      POSTGRES_DB: learning
+      POSTGRES_USER: pbl6_learning
+      POSTGRES_PASSWORD: pbl6_learning_dev
+    volumes:
+      - learning_db_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+
+  payment-db:
+    <<: *service-db
+    ports:
+      - "127.0.0.1:5436:5432"
+    environment:
+      POSTGRES_DB: payment
+      POSTGRES_USER: pbl6_payment
+      POSTGRES_PASSWORD: pbl6_payment_dev
+    volumes:
+      - payment_db_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+
+  notification-db:
+    <<: *service-db
+    ports:
+      - "127.0.0.1:5437:5432"
+    environment:
+      POSTGRES_DB: notification
+      POSTGRES_USER: pbl6_notification
+      POSTGRES_PASSWORD: pbl6_notification_dev
+    volumes:
+      - notification_db_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+
 volumes:
   redis_data:
   rabbitmq_data:
+  account_db_data:
+  content_db_data:
+  learning_db_data:
+  payment_db_data:
+  notification_db_data:

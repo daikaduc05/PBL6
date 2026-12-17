@@ -1,3 +1,20 @@
+# Database per service: each business service owns its own Postgres server
+# (account-db, content-db, ...). No service can reach another service's data
+# except through that service's API or its events. DATABASE_URL is set here,
+# so it overrides whatever the service's .env file says.
+x-service-db: &service-db
+  image: postgres:17-alpine
+  restart: always
+  expose:
+    - "5432"
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+    interval: 5s
+    timeout: 5s
+    retries: 10
+  networks:
+    - pbl6-network
+
 services:
   redis:
     image: redis:7-alpine
@@ -7,6 +24,11 @@ services:
       - "6379"
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     networks:
       - pbl6-network
 
@@ -22,8 +44,71 @@ services:
       - RABBITMQ_DEFAULT_PASS=${RABBITMQ_PASS:?RABBITMQ_PASS must be set in production}
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+    # Services connect to RabbitMQ once at startup, so they must wait until
+    # the broker accepts connections, not just until its container exists.
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
     networks:
       - pbl6-network
+
+  account-db:
+    <<: *service-db
+    container_name: pbl6-account-db
+    environment:
+      - POSTGRES_DB=account
+      - POSTGRES_USER=pbl6_account
+      - POSTGRES_PASSWORD=${ACCOUNT_DB_PASSWORD:?ACCOUNT_DB_PASSWORD must be set in production}
+    volumes:
+      - account_db_data:/var/lib/postgresql/data
+      - ./Backend/db/init:/docker-entrypoint-initdb.d:ro
+
+  content-db:
+    <<: *service-db
+    container_name: pbl6-content-db
+    environment:
+      - POSTGRES_DB=content
+      - POSTGRES_USER=pbl6_content
+      - POSTGRES_PASSWORD=${CONTENT_DB_PASSWORD:?CONTENT_DB_PASSWORD must be set in production}
+    volumes:
+      - content_db_data:/var/lib/postgresql/data
+      - ./Backend/db/init:/docker-entrypoint-initdb.d:ro
+
+  learning-db:
+    <<: *service-db
+    container_name: pbl6-learning-db
+    environment:
+      - POSTGRES_DB=learning
+      - POSTGRES_USER=pbl6_learning
+      - POSTGRES_PASSWORD=${LEARNING_DB_PASSWORD:?LEARNING_DB_PASSWORD must be set in production}
+    volumes:
+      - learning_db_data:/var/lib/postgresql/data
+      - ./Backend/db/init:/docker-entrypoint-initdb.d:ro
+
+  payment-db:
+    <<: *service-db
+    container_name: pbl6-payment-db
+    environment:
+      - POSTGRES_DB=payment
+      - POSTGRES_USER=pbl6_payment
+      - POSTGRES_PASSWORD=${PAYMENT_DB_PASSWORD:?PAYMENT_DB_PASSWORD must be set in production}
+    volumes:
+      - payment_db_data:/var/lib/postgresql/data
+      - ./Backend/db/init:/docker-entrypoint-initdb.d:ro
+
+  notification-db:
+    <<: *service-db
+    container_name: pbl6-notification-db
+    environment:
+      - POSTGRES_DB=notification
+      - POSTGRES_USER=pbl6_notification
+      - POSTGRES_PASSWORD=${NOTIFICATION_DB_PASSWORD:?NOTIFICATION_DB_PASSWORD must be set in production}
+    volumes:
+      - notification_db_data:/var/lib/postgresql/data
+      - ./Backend/db/init:/docker-entrypoint-initdb.d:ro
 
   account-service:
     build:
@@ -37,13 +122,18 @@ services:
       - ./Backend/services/account/.env
     environment:
       - ENV=production
+      - DATABASE_URL=postgresql+asyncpg://pbl6_account:${ACCOUNT_DB_PASSWORD}@account-db:5432/account
       - REDIS_URL=redis://redis:6379/0
       - RABBITMQ_URL=amqp://${RABBITMQ_USER:-pbl6_mq}:${RABBITMQ_PASS}@rabbitmq:5672/
       - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET must be set in production}
       - ENFORCE_INTERNAL_SECRET=true
     depends_on:
-      - redis
-      - rabbitmq
+      account-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     networks:
       - pbl6-network
 
@@ -59,13 +149,18 @@ services:
       - ./Backend/services/content/.env
     environment:
       - ENV=production
+      - DATABASE_URL=postgresql+asyncpg://pbl6_content:${CONTENT_DB_PASSWORD}@content-db:5432/content
       - REDIS_URL=redis://redis:6379/0
       - RABBITMQ_URL=amqp://${RABBITMQ_USER:-pbl6_mq}:${RABBITMQ_PASS}@rabbitmq:5672/
       - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET must be set in production}
       - ENFORCE_INTERNAL_SECRET=true
     depends_on:
-      - redis
-      - rabbitmq
+      content-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     networks:
       - pbl6-network
 
@@ -81,11 +176,15 @@ services:
       - ./Backend/services/learning/.env
     environment:
       - ENV=production
+      - DATABASE_URL=postgresql+asyncpg://pbl6_learning:${LEARNING_DB_PASSWORD}@learning-db:5432/learning
       - REDIS_URL=redis://redis:6379/0
       - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET must be set in production}
       - ENFORCE_INTERNAL_SECRET=true
     depends_on:
-      - redis
+      learning-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - pbl6-network
 
@@ -103,13 +202,18 @@ services:
       - ./Backend/services/payment/.env
     environment:
       - ENV=production
+      - DATABASE_URL=postgresql+asyncpg://pbl6_payment:${PAYMENT_DB_PASSWORD}@payment-db:5432/payment
       - REDIS_URL=redis://redis:6379/0
       - RABBITMQ_URL=amqp://${RABBITMQ_USER:-pbl6_mq}:${RABBITMQ_PASS}@rabbitmq:5672/
       - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET must be set in production}
       - ENFORCE_INTERNAL_SECRET=true
     depends_on:
-      - redis
-      - rabbitmq
+      payment-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     networks:
       - pbl6-network
 
@@ -125,6 +229,7 @@ services:
       - ./Backend/services/notification/.env
     environment:
       - ENV=production
+      - DATABASE_URL=postgresql+asyncpg://pbl6_notification:${NOTIFICATION_DB_PASSWORD}@notification-db:5432/notification
       - REDIS_URL=redis://redis:6379/0
       - RABBITMQ_URL=amqp://${RABBITMQ_USER:-pbl6_mq}:${RABBITMQ_PASS}@rabbitmq:5672/
       - ACCOUNT_SERVICE_URL=http://account-service:8001
@@ -132,8 +237,12 @@ services:
       - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET must be set in production}
       - ENFORCE_INTERNAL_SECRET=true
     depends_on:
-      - redis
-      - rabbitmq
+      notification-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     networks:
       - pbl6-network
 
@@ -177,6 +286,11 @@ services:
 volumes:
   redis_data:
   rabbitmq_data:
+  account_db_data:
+  content_db_data:
+  learning_db_data:
+  payment_db_data:
+  notification_db_data:
 
 networks:
   pbl6-network:
