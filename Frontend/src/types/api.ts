@@ -111,3 +111,24 @@ export interface UpdateNotificationSettings {
   enable_daily_reminder: boolean;
   reminder_hour: number;
 }
+
+/** One admin action from account's append-only audit trail
+ * (WHO / WHAT / WHEN / RESULT). */
+export interface AuditLogEntry {
+  id: string;
+  actor_id: string;
+  action: string;
+  target_type: string;
+  target_id: string | null;
+  details: Record<string, unknown> | null;
+  result: "SUCCESS" | "FAILED";
+  request_id: string | null;
+  created_at: string;
+}
+
+export interface PaginatedAuditLogs {
+  items: AuditLogEntry[];
+  total: number;
+  page: number;
+  size: number;
+}
