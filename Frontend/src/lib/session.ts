@@ -44,6 +44,10 @@ export interface SessionUser {
   userId: string;
   roles: string[];
   tier: string;
+  /** The verified access token itself — forwarded to the API gateway as
+   * `Authorization: Bearer`, which re-verifies it and is the one that tells
+   * services who the caller is. */
+  accessToken: string;
 }
 
 function secretKey() {
@@ -75,8 +79,9 @@ async function readAccessToken(): Promise<string | undefined> {
 /** Verifies the access token server-side — from the Bearer header for the
  * mobile app or the cookie for the web. Returns null for a missing, expired
  * or tampered token — callers treat that as "not logged in," same as a 401
- * would. Either way the token is verified here, in the BFF, before any
- * identity header is forwarded to a service. */
+ * would. This check only drives the UI (redirects, which menu to show);
+ * access to data is decided by the API gateway, which verifies the same
+ * token again. */
 export async function getSession(): Promise<SessionUser | null> {
   const token = await readAccessToken();
   if (!token) return null;
@@ -90,6 +95,7 @@ export async function getSession(): Promise<SessionUser | null> {
       userId: payload.sub,
       roles: Array.isArray(payload.roles) ? (payload.roles as string[]) : [],
       tier: typeof payload.tier === "string" ? payload.tier : "normal",
+      accessToken: token,
     };
   } catch {
     return null;

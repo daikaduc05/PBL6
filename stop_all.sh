@@ -31,7 +31,7 @@ if [ -d "$LOG_DIR" ]; then
 fi
 
 # 2. Giải phóng triệt để các cổng nếu còn tiến trình chiếm dụng
-PORTS=(3000 8001 8002 8003 8004 8005)
+PORTS=(3000 8000 8001 8002 8003 8004 8005)
 for port in "${PORTS[@]}"; do
   pids=$(lsof -ti :"$port" 2>/dev/null || true)
   if [ -n "$pids" ]; then

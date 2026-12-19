@@ -37,6 +37,10 @@ case "$TARGET" in
     echo "Đang theo dõi log: Notification Service (logs/notification.log)"
     tail -f "$LOG_DIR/notification.log"
     ;;
+  gateway)
+    echo "Đang theo dõi log: API Gateway (logs/gateway.log)"
+    tail -f "$LOG_DIR/gateway.log"
+    ;;
   frontend|next)
     echo "Đang theo dõi log: Frontend (logs/frontend.log)"
     tail -f "$LOG_DIR/frontend.log"
@@ -47,7 +51,7 @@ case "$TARGET" in
     ;;
   *)
     echo "Lựa chọn không hợp lệ: $TARGET"
-    echo "Các lựa chọn: all, account, content, learning, payment, notif, frontend"
+    echo "Các lựa chọn: all, gateway, account, content, learning, payment, notif, frontend"
     exit 1
     ;;
 esac
