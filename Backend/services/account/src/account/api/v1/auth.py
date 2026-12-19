@@ -9,8 +9,9 @@ POST /api/v1/auth/reset-password   public (token from the emailed link)
 """
 
 from fastapi import APIRouter, Depends, status
+from pbl6_common.errors import UnauthorizedError
 
-from account.deps import get_auth_service, get_password_reset_service
+from account.deps import get_auth_service, get_login_limiter, get_password_reset_service
 from account.schemas.auth import (
     ForgotPasswordRequest,
     LoginRequest,
@@ -21,6 +22,7 @@ from account.schemas.auth import (
     TokenPairResponse,
 )
 from account.services.auth_service import AuthService
+from account.services.login_limiter import LoginAttemptLimiter
 from account.services.password_reset_service import PasswordResetService
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -33,8 +35,18 @@ async def register(body: RegisterRequest, auth: AuthService = Depends(get_auth_s
 
 
 @router.post("/login", response_model=TokenPairResponse)
-async def login(body: LoginRequest, auth: AuthService = Depends(get_auth_service)):
-    user = await auth.authenticate(email=body.email, password=body.password)
+async def login(
+    body: LoginRequest,
+    auth: AuthService = Depends(get_auth_service),
+    limiter: LoginAttemptLimiter = Depends(get_login_limiter),
+):
+    await limiter.ensure_allowed(body.email)
+    try:
+        user = await auth.authenticate(email=body.email, password=body.password)
+    except UnauthorizedError:
+        await limiter.record_failure(body.email)
+        raise
+    await limiter.reset(body.email)
     return auth.issue_token_pair(user)
 
 

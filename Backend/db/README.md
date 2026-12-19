@@ -1,4 +1,30 @@
-# Database — Supabase (PostgreSQL)
+# Database — one PostgreSQL per service
+
+Each business service owns its own Postgres server (database per service):
+
+| Service | Container | Database / schema | Owner user | Local port |
+|---|---|---|---|---|
+| account | `account-db` | `account` | `pbl6_account` | 5433 |
+| content | `content-db` | `content` | `pbl6_content` | 5434 |
+| learning | `learning-db` | `learning` | `pbl6_learning` | 5435 |
+| payment | `payment-db` | `payment` | `pbl6_payment` | 5436 |
+| notification | `notification-db` | `notification` | `pbl6_notification` | 5437 |
+
+- `init/00_create_schema.sh` runs once on an empty volume: it creates the
+  schema named after the service and `pgcrypto`. Models and Alembic stay
+  schema-qualified, so no application code depends on which server it is.
+- Local: `docker compose up -d` in `Backend/` starts all five (loopback
+  ports above); each `services/<name>/.env.example` points at its own one.
+- Production: `docker-compose.prod.yml` sets each service's `DATABASE_URL`
+  from `<SERVICE>_DB_PASSWORD` in the root `.env` (use letters and digits
+  only, e.g. `openssl rand -hex 24`, because it goes into a URL).
+- Moving existing data off Supabase: `migrate_from_supabase.sh` dumps each
+  schema (tables, data, triggers, `alembic_version`) into its own database.
+
+The rest of this file documents the earlier single-Supabase layout, whose SQL
+files are kept as the baseline history.
+
+# Earlier layout — Supabase (PostgreSQL)
 
 DDL for all five bounded contexts of PBL6, targeting a single Supabase project.
 

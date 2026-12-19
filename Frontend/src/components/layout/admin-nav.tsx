@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ShieldCheck, BookOpen, FolderTree, Users } from "lucide-react";
+import {
+  LayoutDashboard,
+  ShieldCheck,
+  BookOpen,
+  FolderTree,
+  Users,
+  ScrollText,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function AdminNav({ role }: { role: string }) {
@@ -14,7 +21,12 @@ export function AdminNav({ role }: { role: string }) {
     { href: "/admin/moderation", label: "Kiểm duyệt", icon: ShieldCheck },
     { href: "/admin/lessons", label: "Bài học", icon: BookOpen },
     { href: "/admin/categories", label: "Danh mục", icon: FolderTree },
-    ...(isAdmin ? [{ href: "/admin/users", label: "Người dùng", icon: Users }] : []),
+    ...(isAdmin
+      ? [
+          { href: "/admin/users", label: "Người dùng", icon: Users },
+          { href: "/admin/audit-logs", label: "Nhật ký", icon: ScrollText },
+        ]
+      : []),
   ];
 
   return (

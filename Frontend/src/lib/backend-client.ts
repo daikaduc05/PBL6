@@ -2,6 +2,7 @@ import "server-only";
 
 import { headers as requestHeaders } from "next/headers";
 import type { ApiError } from "@/types/api";
+import { breakerFor, isServiceFailure } from "@/lib/circuit-breaker";
 import { getSession, type SessionUser } from "@/lib/session";
 
 // Every backend call goes through the API gateway (Backend/services/gateway).
@@ -50,7 +51,7 @@ async function forwardedFor(): Promise<string | null> {
 
 /** Server-only fetch wrapper for calling the backend through the gateway.
  * Never call this from a Client Component. */
-async function call<T>(path: string, opts: CallOptions = {}): Promise<T> {
+async function call<T>(service: string, path: string, opts: CallOptions = {}): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
@@ -63,6 +64,21 @@ async function call<T>(path: string, opts: CallOptions = {}): Promise<T> {
     headers["X-Forwarded-For"] = clientIp;
   }
 
+  // One circuit breaker per backend service, even though every call goes to
+  // the gateway: one failing service must not trip calls to the others.
+  // Once a service has failed repeatedly, answer 503 at once instead of
+  // making every request wait for the timeout of a service that is down.
+  const breaker = breakerFor(service);
+  try {
+    breaker.beforeCall();
+  } catch {
+    throw new BackendError(
+      503,
+      "SERVICE_UNAVAILABLE",
+      "Dịch vụ đang tạm ngưng, hệ thống sẽ tự thử lại sau ít giây.",
+    );
+  }
+
   let res: Response;
   try {
     res = await fetch(`${GATEWAY_BASE}${path}`, {
@@ -73,6 +89,7 @@ async function call<T>(path: string, opts: CallOptions = {}): Promise<T> {
       signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
     });
   } catch (err) {
+    breaker.onFailure();
     if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
       throw new BackendError(
         504,
@@ -86,6 +103,9 @@ async function call<T>(path: string, opts: CallOptions = {}): Promise<T> {
       "Không thể kết nối tới dịch vụ xử lý. Vui lòng thử lại sau.",
     );
   }
+
+  if (isServiceFailure(res.status)) breaker.onFailure();
+  else breaker.onSuccess();
 
   if (!res.ok) {
     let parsed: ApiError | null = null;
@@ -108,50 +128,50 @@ async function call<T>(path: string, opts: CallOptions = {}): Promise<T> {
 // One wrapper per service keeps call sites readable ("which context owns
 // this?"), but they all go to the gateway, which routes by path.
 export const accountApi = {
-  get: <T>(path: string, opts?: CallOptions) => call<T>(path, opts),
+  get: <T>(path: string, opts?: CallOptions) => call<T>("account", path, opts),
   post: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(path, { ...opts, method: "POST", body }),
+    call<T>("account", path, { ...opts, method: "POST", body }),
   put: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(path, { ...opts, method: "PUT", body }),
+    call<T>("account", path, { ...opts, method: "PUT", body }),
   patch: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(path, { ...opts, method: "PATCH", body }),
+    call<T>("account", path, { ...opts, method: "PATCH", body }),
 };
 
 export const contentApi = {
-  get: <T>(path: string, opts?: CallOptions) => call<T>(path, opts),
+  get: <T>(path: string, opts?: CallOptions) => call<T>("content", path, opts),
   post: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(path, { ...opts, method: "POST", body }),
+    call<T>("content", path, { ...opts, method: "POST", body }),
   put: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(path, { ...opts, method: "PUT", body }),
+    call<T>("content", path, { ...opts, method: "PUT", body }),
   patch: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(path, { ...opts, method: "PATCH", body }),
-  delete: <T>(path: string, opts?: CallOptions) => call<T>(path, { ...opts, method: "DELETE" }),
+    call<T>("content", path, { ...opts, method: "PATCH", body }),
+  delete: <T>(path: string, opts?: CallOptions) => call<T>("content", path, { ...opts, method: "DELETE" }),
 };
 
 export const learningApi = {
-  get: <T>(path: string, opts?: CallOptions) => call<T>(path, opts),
+  get: <T>(path: string, opts?: CallOptions) => call<T>("learning", path, opts),
   post: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(path, { ...opts, method: "POST", body }),
-  delete: <T>(path: string, opts?: CallOptions) => call<T>(path, { ...opts, method: "DELETE" }),
+    call<T>("learning", path, { ...opts, method: "POST", body }),
+  delete: <T>(path: string, opts?: CallOptions) => call<T>("learning", path, { ...opts, method: "DELETE" }),
 };
 
 export const paymentApi = {
   post: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(path, { ...opts, method: "POST", body }),
+    call<T>("payment", path, { ...opts, method: "POST", body }),
 };
 
 export const notificationApi = {
-  get: <T>(path: string, opts?: CallOptions) => call<T>(path, opts),
+  get: <T>(path: string, opts?: CallOptions) => call<T>("notification", path, opts),
   put: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(path, { ...opts, method: "PUT", body }),
+    call<T>("notification", path, { ...opts, method: "PUT", body }),
   patch: <T>(path: string, body?: unknown, opts?: CallOptions) =>
-    call<T>(path, { ...opts, method: "PATCH", body }),
-  del: <T>(path: string, opts?: CallOptions) => call<T>(path, { ...opts, method: "DELETE" }),
+    call<T>("notification", path, { ...opts, method: "PATCH", body }),
+  del: <T>(path: string, opts?: CallOptions) => call<T>("notification", path, { ...opts, method: "DELETE" }),
 };
 
 /** Endpoints the gateway answers itself rather than proxying (T11). */
 export const gatewayApi = {
-  get: <T>(path: string, opts?: CallOptions) => call<T>(path, opts),
+  get: <T>(path: string, opts?: CallOptions) => call<T>("gateway", path, opts),
 };
 
 const UNAUTHORIZED_BODY = {

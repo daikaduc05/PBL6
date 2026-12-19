@@ -16,6 +16,11 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # Databases that ran Backend/db/06_roles_and_outbox.sql already have this
+    # table while alembic_version still points at 0003, so skip the create
+    # there instead of failing on "relation already exists".
+    if sa.inspect(op.get_bind()).has_table("outbox", schema="account"):
+        return
     op.create_table(
         "outbox",
         sa.Column(

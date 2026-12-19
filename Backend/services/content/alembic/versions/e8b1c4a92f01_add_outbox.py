@@ -18,6 +18,11 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    # Databases that ran Backend/db/06_roles_and_outbox.sql already have this
+    # table while alembic_version still points at the previous revision, so
+    # skip the create there instead of failing on "relation already exists".
+    if sa.inspect(op.get_bind()).has_table("outbox", schema="content"):
+        return
     op.create_table(
         "outbox",
         sa.Column(

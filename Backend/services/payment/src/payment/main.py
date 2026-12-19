@@ -1,12 +1,13 @@
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-import aio_pika
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from pbl6_common.errors import register_exception_handlers
+from pbl6_common.events import connect_with_retry, consume_forever, declare_consumer_topology
 from pbl6_common.events.publisher import get_exchange, publish_envelope
 from pbl6_common.logging import RequestIdMiddleware, configure_logging
 
@@ -14,6 +15,7 @@ from payment.api.v1.payments import router as payments_router
 from payment.api.v1.webhooks import router as webhooks_router
 from payment.config import get_settings
 from payment.deps import engine, session_factory
+from payment.events.consumer_wiring import QUEUE_NAME, ROUTING_KEYS, make_vip_grant_failed_handler
 from payment.outbox.relay import relay_once
 from payment.repositories.outbox_repository import OutboxRepository
 
@@ -26,9 +28,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     connection = None
     scheduler = None
 
+    consumer_task = None
+
     try:
-        connection = await aio_pika.connect_robust(settings.rabbitmq_url, timeout=5)
+        connection = await connect_with_retry(settings.rabbitmq_url)
         exchange = await get_exchange(connection)
+
+        # Saga compensation: Account reports a VIP grant that can never
+        # succeed, and the paid transaction is flagged for refund.
+        channel, queue = await declare_consumer_topology(
+            connection, queue_name=QUEUE_NAME, routing_keys=ROUTING_KEYS
+        )
+        consumer_task = asyncio.create_task(
+            consume_forever(channel, queue, make_vip_grant_failed_handler(session_factory))
+        )
 
         async def tick() -> None:
             async with session_factory() as session:
@@ -52,6 +65,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     if scheduler is not None:
         scheduler.shutdown(wait=False)
+    if consumer_task is not None:
+        consumer_task.cancel()
     if connection is not None:
         await connection.close()
 

@@ -78,10 +78,25 @@ class FakeProcessedEventRepository:
         self._seen.add(event_id)
 
 
+class FakeEventPublisher:
+    def __init__(self) -> None:
+        self.published: list[tuple[str, dict]] = []
+
+    async def publish(self, event_type: str, data: dict) -> None:
+        self.published.append((event_type, data))
+
+
 def make_service() -> tuple[VipGrantService, FakeUserRepository, FakeProcessedEventRepository]:
+    service, users, processed, _publisher = make_service_with_publisher()
+    return service, users, processed
+
+
+def make_service_with_publisher():
     users = FakeUserRepository()
     processed = FakeProcessedEventRepository()
-    return VipGrantService(users=users, processed_events=processed), users, processed
+    publisher = FakeEventPublisher()
+    service = VipGrantService(users=users, processed_events=processed, publisher=publisher)
+    return service, users, processed, publisher
 
 
 @pytest.mark.asyncio
@@ -145,13 +160,56 @@ async def test_redelivered_event_id_does_not_grant_twice():
 
 
 @pytest.mark.asyncio
-async def test_unknown_user_id_raises_for_the_caller_to_retry_or_dlq():
-    service, _users, _processed = make_service()
+async def test_unknown_user_publishes_compensation_instead_of_retrying_forever():
+    service, _users, processed, publisher = make_service_with_publisher()
+    event_id, user_id, txn_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
 
-    with pytest.raises(LookupError):
+    await service.handle_payment_succeeded(
+        event_id=event_id,
+        event_type="payment.succeeded",
+        user_id=user_id,
+        duration_days=30,
+        transaction_id=txn_id,
+    )
+
+    assert publisher.published == [
+        (
+            "vip.grant_failed",
+            {"transaction_id": str(txn_id), "user_id": str(user_id), "reason": "USER_NOT_FOUND"},
+        )
+    ]
+    assert await processed.already_processed(event_id)
+
+
+@pytest.mark.asyncio
+async def test_deleted_user_gets_no_vip_and_payment_is_compensated():
+    service, users, _processed, publisher = make_service_with_publisher()
+    user = users.seed(is_vip=False)
+    user.deleted_at = datetime.now(UTC)
+
+    await service.handle_payment_succeeded(
+        event_id=uuid.uuid4(),
+        event_type="payment.succeeded",
+        user_id=user.id,
+        duration_days=30,
+        transaction_id=uuid.uuid4(),
+    )
+
+    assert user.is_vip is False
+    assert [e for e, _ in publisher.published] == ["vip.grant_failed"]
+    assert publisher.published[0][1]["reason"] == "USER_DELETED"
+
+
+@pytest.mark.asyncio
+async def test_compensation_is_not_published_twice_on_redelivery():
+    service, _users, _processed, publisher = make_service_with_publisher()
+    event_id = uuid.uuid4()
+    for _ in range(2):
         await service.handle_payment_succeeded(
-            event_id=uuid.uuid4(),
+            event_id=event_id,
             event_type="payment.succeeded",
             user_id=uuid.uuid4(),
             duration_days=30,
         )
+
+    assert len(publisher.published) == 1
