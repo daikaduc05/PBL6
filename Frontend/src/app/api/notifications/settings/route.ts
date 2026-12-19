@@ -14,9 +14,7 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   try {
     const body = await req.json();
-    return proxyToBackend((user) =>
-      notificationApi.put("/notifications/settings", body, { user }),
-    );
+    return proxyToBackend((user) => notificationApi.put("/notifications/settings", body, { user }));
   } catch (err) {
     return backendErrorResponse(err);
   }
