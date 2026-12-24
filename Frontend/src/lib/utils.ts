@@ -1,5 +1,18 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+// Teach tailwind-merge the design-system type scale (globals.css @utility
+// text-*). Without this it reads `text-h1` as a colour and drops it when a
+// colour like `text-text` follows in the same cn() call.
+const twMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      "font-size": [
+        { text: ["display", "h1", "h2", "h3", "body-lg", "body", "body-sm", "caption"] },
+      ],
+    },
+  },
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

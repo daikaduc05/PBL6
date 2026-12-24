@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-svh bg-background">
       <Header user={{ fullName: profile.full_name, isVip: profile.is_vip, role: profile.role }} />
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 sm:pt-8 lg:pb-16">{children}</main>
     </div>
   );
 }

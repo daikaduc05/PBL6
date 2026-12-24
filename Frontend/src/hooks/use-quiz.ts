@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import type { QuizStudentResponse, QuizSubmitRequest, QuizSubmitResponse } from "@/types/quiz";
 
@@ -29,7 +29,9 @@ export function useLessonQuiz(lessonId: string) {
 }
 
 export function useSubmitQuiz(quizId: string) {
+  const client = useQueryClient();
   return useMutation({
+    onSuccess: () => client.invalidateQueries({ queryKey: ["history"] }),
     mutationFn: (body: QuizSubmitRequest) =>
       api.post<QuizSubmitResponse>(`/api/quizzes/${quizId}/submit`, body),
   });

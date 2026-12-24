@@ -4,9 +4,9 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle2, Copy } from "lucide-react";
+import { ArrowRight, Copy, Crown, RotateCcw, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/state";
 import { Spinner } from "@/components/ui/spinner";
 import { useVipPoll } from "@/hooks/use-vip-poll";
 import { useToast } from "@/hooks/use-toast";
@@ -48,102 +48,129 @@ function CheckoutResult() {
 
   if (!txId || !checkoutInfo) {
     return (
-      <Card className="mx-auto max-w-md shadow-lg">
-        <CardContent className="py-8 text-center text-text-muted">
-          Không tìm thấy thông tin giao dịch.{" "}
-          <Link href="/checkout" className="text-primary hover:underline">
-            Quay lại chọn gói
-          </Link>
-          .
-        </CardContent>
-      </Card>
+      <div className="mx-auto max-w-lg">
+        <EmptyState
+          icon={SearchX}
+          title="Không tìm thấy giao dịch"
+          description="Phiên thanh toán này đã hết hoặc chưa được tạo."
+          action={
+            <Button asChild>
+              <Link href="/checkout">Quay lại chọn gói</Link>
+            </Button>
+          }
+        />
+      </div>
     );
   }
 
   if (profile?.is_vip) {
     return (
-      <Card className="mx-auto max-w-md shadow-lg">
-        <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-          <div className="relative">
-            <div
-              aria-hidden
-              className="absolute inset-0 -z-10 rounded-full bg-success/25 blur-2xl"
-            />
-            <span className="flex size-16 items-center justify-center rounded-full bg-gradient-to-br from-success to-emerald-400 shadow-md">
-              <CheckCircle2 className="size-9 text-success-foreground" aria-hidden />
-            </span>
-          </div>
-          <h1 className="text-h1 text-text">Thanh toán thành công!</h1>
-          <p className="text-body-sm text-text-muted">
-            Tài khoản của bạn đã được nâng cấp lên VIP.
-          </p>
-          <Button asChild className="mt-2">
-            <Link href="/profile">Về trang cá nhân</Link>
+      <section className="animate-plop mx-auto max-w-lg overflow-hidden rounded-xl bg-clay-mint p-8 text-center text-text clay-fill sm:p-12">
+        <span className="animate-pop mx-auto flex size-24 -rotate-6 items-center justify-center rounded-xl bg-surface shadow-md">
+          <Crown className="size-14 fill-secondary text-warning" strokeWidth={2} aria-hidden />
+        </span>
+        <h1 className="mt-6 text-h1">Bạn đã là VIP!</h1>
+        <p className="mt-2 text-body-lg">Thanh toán thành công, toàn bộ bài học VIP đã mở khoá.</p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Button asChild size="lg">
+            <Link href="/categories">
+              Học ngay
+              <ArrowRight className="size-5" strokeWidth={2.75} aria-hidden />
+            </Link>
           </Button>
-        </CardContent>
-      </Card>
+          <Button asChild size="lg" variant="outline" className="border-transparent">
+            <Link href="/profile">Xem hồ sơ</Link>
+          </Button>
+        </div>
+      </section>
     );
   }
 
+  const rows: { label: string; value: string; copy?: boolean }[] = [
+    { label: "Số tiền", value: formatVnd(checkoutInfo.amount) },
+    { label: "Ngân hàng", value: checkoutInfo.bank_code },
+    { label: "Số tài khoản", value: checkoutInfo.bank_account_number },
+    { label: "Nội dung", value: checkoutInfo.transfer_content, copy: true },
+  ];
+
   return (
-    <Card className="mx-auto max-w-md shadow-lg">
-      <CardHeader className="text-center">
-        <CardTitle>Quét mã để thanh toán</CardTitle>
-        <CardDescription>
-          Dùng app ngân hàng quét mã QR bên dưới — hệ thống sẽ tự động xác nhận.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col items-center gap-4">
-        <div className="rounded-lg border border-border bg-background p-3 shadow-sm">
-          <Image
-            src={checkoutInfo.qr_code_url}
-            alt="Mã QR thanh toán VietQR"
-            width={220}
-            height={220}
-            className="rounded-sm"
-            unoptimized
-          />
+    <div className="mx-auto max-w-lg space-y-6">
+      <div className="animate-rise-in space-y-2 text-center">
+        <h1 className="text-h1 text-text">Quét mã để thanh toán</h1>
+        <p className="text-body-lg text-text-muted">
+          Mở app ngân hàng, quét mã QR bên dưới. Hệ thống tự xác nhận khi nhận được tiền.
+        </p>
+      </div>
+
+      <section className="animate-plop space-y-6 rounded-xl bg-surface p-6 shadow-md sm:p-8">
+        <div className="mx-auto w-fit rotate-[-2deg] rounded-xl bg-primary p-3 clay-fill">
+          <div className="rounded-lg bg-white p-3">
+            <Image
+              src={checkoutInfo.qr_code_url}
+              alt="Mã QR thanh toán VietQR"
+              width={240}
+              height={240}
+              className="rounded-sm"
+              unoptimized
+            />
+          </div>
         </div>
 
-        <div className="w-full space-y-2 rounded-md bg-surface-2 p-4 text-body-sm">
-          <div className="flex justify-between">
-            <span className="text-text-muted">Số tiền</span>
-            <span className="font-semibold text-text">{formatVnd(checkoutInfo.amount)}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-text-muted">Ngân hàng</span>
-            <span className="font-medium text-text">{checkoutInfo.bank_code}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-text-muted">Số tài khoản</span>
-            <span className="font-medium text-text">{checkoutInfo.bank_account_number}</span>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="shrink-0 text-text-muted">Nội dung</span>
-            <span className="flex items-center gap-1 truncate font-mono font-medium text-text">
-              {checkoutInfo.transfer_content}
-              <button onClick={copyContent} aria-label="Sao chép nội dung chuyển khoản">
-                <Copy className="size-3.5 text-text-muted hover:text-text" />
-              </button>
-            </span>
-          </div>
-        </div>
+        <dl className="divide-y-2 divide-surface-2 rounded-lg bg-surface-2/60 px-4">
+          {rows.map((r) => (
+            <div key={r.label} className="flex min-h-14 items-center justify-between gap-3 py-2">
+              <dt className="shrink-0 text-body text-text-muted">{r.label}</dt>
+              <dd className="flex min-w-0 items-center gap-2">
+                <span
+                  className={
+                    r.copy
+                      ? "truncate font-mono text-body font-bold text-text"
+                      : "tabular truncate font-display text-lg font-bold text-text"
+                  }
+                >
+                  {r.value}
+                </span>
+                {r.copy && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={copyContent}
+                    aria-label="Sao chép nội dung chuyển khoản"
+                    className="h-9 px-3"
+                  >
+                    <Copy className="size-4" strokeWidth={2.5} aria-hidden />
+                    Chép
+                  </Button>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
 
         {exhausted ? (
-          <div className="w-full rounded-md border border-warning/30 bg-warning/10 p-3 text-center text-body-sm text-warning">
-            Giao dịch có thể mất thêm chút thời gian để xác nhận. VIP sẽ tự động kích hoạt ngay khi
-            hệ thống nhận được thanh toán.
-            <Button variant="link" className="mt-1 block" onClick={() => window.location.reload()}>
+          <div
+            role="status"
+            className="space-y-3 rounded-lg bg-secondary/25 p-4 text-center text-body text-text"
+          >
+            <p>
+              Giao dịch có thể mất thêm chút thời gian. VIP sẽ tự kích hoạt ngay khi hệ thống nhận
+              được thanh toán.
+            </p>
+            <Button variant="outline" onClick={() => window.location.reload()}>
+              <RotateCcw className="size-4" strokeWidth={2.5} aria-hidden />
               Kiểm tra lại
             </Button>
           </div>
         ) : (
-          <div className="flex items-center gap-2 text-body-sm text-text-muted">
-            <Spinner className="size-4" />
+          <p
+            role="status"
+            className="flex items-center justify-center gap-3 font-display text-lg font-bold text-text-muted"
+          >
+            <Spinner className="size-6" />
             Đang chờ xác nhận thanh toán…
-          </div>
+          </p>
         )}
-      </CardContent>
-    </Card>
+      </section>
+    </div>
   );
 }

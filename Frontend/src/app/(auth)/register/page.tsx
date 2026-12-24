@@ -47,20 +47,20 @@ export default function RegisterPage() {
   }
 
   return (
-    <Card className="shadow-lg">
+    <Card className="tape animate-plop rounded-xl shadow-lg">
       <CardHeader>
-        <CardTitle>Tạo tài khoản</CardTitle>
+        <CardTitle className="text-h1">Tạo tài khoản</CardTitle>
         <CardDescription>Bắt đầu hành trình tự học tiếng Anh của bạn.</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
           <div>
             <Label htmlFor="full_name">Họ tên</Label>
             <Input
               id="full_name"
               autoComplete="name"
               error={!!errors.full_name}
-              className="mt-1.5"
+              className="mt-2"
               {...register("full_name")}
             />
             <FieldError>{errors.full_name?.message}</FieldError>
@@ -73,7 +73,7 @@ export default function RegisterPage() {
               type="email"
               autoComplete="email"
               error={!!errors.email}
-              className="mt-1.5"
+              className="mt-2"
               {...register("email")}
             />
             <FieldError>{errors.email?.message}</FieldError>
@@ -86,22 +86,29 @@ export default function RegisterPage() {
               type="password"
               autoComplete="new-password"
               error={!!errors.password}
-              className="mt-1.5"
+              className="mt-2"
               {...register("password")}
             />
             <FieldError>{errors.password?.message}</FieldError>
           </div>
 
-          {formError && <p className="text-sm text-danger">{formError}</p>}
+          {formError && (
+            <p
+              role="alert"
+              className="animate-shake rounded-md bg-danger/10 px-4 py-3 text-body-sm font-bold text-danger"
+            >
+              {formError}
+            </p>
+          )}
 
-          <Button type="submit" className="w-full" loading={isSubmitting}>
+          <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
             Đăng ký
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-text-muted">
+        <p className="mt-6 text-center text-body text-text-muted">
           Đã có tài khoản?{" "}
-          <Link href="/login" className="font-medium text-primary hover:underline">
+          <Link href="/login" className="font-extrabold text-primary hover:underline">
             Đăng nhập
           </Link>
         </p>

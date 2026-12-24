@@ -1,0 +1,27 @@
+@exam|toeic-reading-2|toeic|Đề thi thử TOEIC Reading 02|HARD|15
+# Part 5
+Q|Had the supplier informed us earlier, we ___ an alternative source of materials.|would have found|will find|had found|will have found|Đảo ngữ câu điều kiện loại 3.
+Q|The board approved the merger ___ the condition that no branches would close.|on|at|by|for|Cụm cố định on the condition that.
+Q|Not until the audit was finished ___ the extent of the accounting error.|did managers realise|managers realised|managers did realise|have managers realised|Not until đứng đầu câu gây đảo ngữ ở mệnh đề chính.
+Q|The revised policy is intended to make expense claims easier to ___.|process|procession|proceeds|procedural|Easier to + động từ nguyên mẫu.
+Q|Mr. Alvarez is regarded as an authority ___ international shipping law.|on|with|from|into|An authority on something là chuyên gia về lĩnh vực đó.
+Q|The hotel offers a shuttle service, ___ guests may use free of charge.|which|that|what|where|Mệnh đề không xác định sau dấu phẩy dùng which.
+Q|Attendance at the workshop is ___; no employee may be excused without written approval.|mandatory|optional|temporary|occasional|Vế sau cho biết ai cũng phải dự.
+Q|Profits remained stable, ___ rising energy costs throughout the year.|notwithstanding|whereas|provided|otherwise|Notwithstanding là giới từ, đi với cụm danh từ.
+Q|The editor requested that every article ___ by two reviewers.|be checked|is checked|was checked|checks|Request that dùng thể giả định be + V3.
+Q|Ticket holders are entitled to a full refund ___ the concert is cancelled.|in the event that|in spite of|so as to|as well as|In the event that nối với mệnh đề và mang nghĩa nếu.
+# Part 6
+P|Dear Ms. Laurent, / Thank you for applying for the position of regional coordinator. We were impressed by your experience; ___(1), we have decided to appoint a candidate who already works in the region. We would like to keep your details on ___(2) for twelve months. ___(3) a similar role become available, we will contact you at once.
+Q|Which option best completes blank (1)?|however|therefore|similarly|for instance|Hai vế trái ngược nhau.
+Q|Which option best completes blank (2)?|file|paper|list|desk|Keep on file nghĩa là lưu hồ sơ.
+Q|Which option best completes blank (3)?|Should|Had|Unless|Would|Should + chủ ngữ + động từ nguyên mẫu là đảo ngữ điều kiện.
+# Part 7
+P|NOTICE - Riverside Library / From 1 September, the ground-floor study area will close for ten weeks while new wiring is fitted. The children's section and the lending desk are unaffected. During the work, members may reserve desks on the second floor for up to three hours a day through the library website. Reservations cannot be made by telephone. Members who hold a locker on the ground floor must empty it by 28 August.
+Q|What is the main purpose of the notice?|To explain a temporary closure|To announce longer opening hours|To advertise a job|To introduce a new membership fee|Thông báo nói về việc đóng khu tự học trong mười tuần.
+Q|How can members reserve a desk?|Online|By telephone|At the lending desk|By email|Đặt qua website, không nhận qua điện thoại.
+Q|What must some members do before September?|Remove their belongings|Renew their membership|Return all books|Collect a new key|Người có tủ khoá ở tầng trệt phải dọn trước 28/8.
+P|Article: Bakery chain Sun & Rye will open three stores in Hue this autumn, its first outside the south. Founder Bao Vu said the company had delayed the move twice because it could not find a local flour supplier that met its standards. "We were not prepared to truck flour a thousand kilometres," he said. An agreement signed in March with a mill near Dong Ha solved the problem. / Letter to the editor: Your article states that Sun & Rye has never operated outside the south. In fact, it ran a small kiosk at Hue railway station for several months in 2016. I bought breakfast there every day. - Quynh Ho
+Q|Why was the expansion delayed?|A suitable supplier was not available|The stores were too expensive|The founder was ill|A permit was refused|Công ty chưa tìm được nhà cung cấp bột đạt chuẩn.
+Q|What happened in March?|A supply agreement was signed|Three stores opened|A kiosk was closed|An article was corrected|An agreement signed in March with a mill.
+Q|Why did Quynh Ho write the letter?|To correct a factual error|To complain about service|To request a refund|To praise a journalist|Người viết chỉ ra chi tiết sai trong bài báo.
+Q|What can be concluded from both texts?|The company had sold food in Hue before|The mill is owned by Quynh Ho|The kiosk is still open|The founder was born in Hue|Thư cho biết từng có ki-ốt ở ga Huế năm 2016.

@@ -1,15 +1,25 @@
 "use client";
 
+import * as React from "react";
 import { Bookmark } from "lucide-react";
 import { useFavoriteStatus, useToggleFavorite } from "@/hooks/use-favorites";
-import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
-export function FavoriteButton({ lessonId, className }: { lessonId: string; className?: string }) {
+export function FavoriteButton({
+  lessonId,
+  className,
+  onClay = false,
+}: {
+  lessonId: string;
+  className?: string;
+  /** Sitting on a coloured clay cap: white tile instead of a ghost button. */
+  onClay?: boolean;
+}) {
   const { data } = useFavoriteStatus(lessonId);
   const toggleMutation = useToggleFavorite(lessonId);
   const { success, error } = useToast();
+  const [burst, setBurst] = React.useState(0);
 
   const isFavorite = data?.is_favorite ?? false;
 
@@ -18,6 +28,7 @@ export function FavoriteButton({ lessonId, className }: { lessonId: string; clas
     e.stopPropagation();
     try {
       const willBeFavorite = !isFavorite;
+      if (willBeFavorite) setBurst((n) => n + 1);
       await toggleMutation.mutateAsync(isFavorite);
       if (willBeFavorite) {
         success("Đã thêm bài học vào mục yêu thích!");
@@ -30,21 +41,30 @@ export function FavoriteButton({ lessonId, className }: { lessonId: string; clas
   }
 
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className={cn("h-8 w-8 p-0 rounded-full hover:bg-surface-2", className)}
+    <button
+      type="button"
       onClick={handleToggle}
       disabled={toggleMutation.isPending}
-      aria-label={isFavorite ? "Bỏ yêu thích" : "Yêu thích bài học"}
+      aria-pressed={isFavorite}
+      aria-label={isFavorite ? "Bỏ yêu thích" : "Lưu vào mục yêu thích"}
       title={isFavorite ? "Bỏ yêu thích" : "Lưu vào mục yêu thích"}
+      className={cn(
+        "clay-press relative flex size-11 items-center justify-center rounded-full",
+        "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40 disabled:opacity-60",
+        onClay ? "bg-surface shadow-sm" : "bg-surface-2 hover:bg-primary/10",
+        className,
+      )}
     >
       <Bookmark
+        key={burst}
         className={cn(
-          "size-4 transition-colors",
-          isFavorite ? "fill-primary text-primary" : "text-text-muted hover:text-primary",
+          "size-5",
+          burst > 0 && isFavorite && "animate-pop",
+          isFavorite ? "fill-primary text-primary" : "text-text-muted",
         )}
+        strokeWidth={2.5}
+        aria-hidden
       />
-    </Button>
+    </button>
   );
 }

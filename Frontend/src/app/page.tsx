@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { BookOpen, Crown, Sparkles, UserRound } from "lucide-react";
+import { ArrowRight, BookOpen, Crown, History, UserRound, type LucideIcon } from "lucide-react";
 import { getSession, type SessionUser } from "@/lib/session";
-import { accountApi } from "@/lib/backend-client";
+import { accountApi, contentApi } from "@/lib/backend-client";
 import { Header } from "@/components/layout/header";
-import { Button } from "@/components/ui/button";
+import { Landing } from "@/components/landing/landing";
 import { VipBadge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import type { UserProfile } from "@/types/api";
+import type { CategoryTreeResponse, LessonListResponse } from "@/types/content";
 
 // Public home page: a visitor with no account lands here and can look around
 // before deciding to sign up, so this route is deliberately NOT in the (app)
@@ -27,119 +28,136 @@ async function loadProfile(session: SessionUser | null): Promise<UserProfile | n
   }
 }
 
+/** Real lessons and topics for the landing. Same rule as the profile: if
+ * the content service is down the landing still renders, just without the
+ * lesson belt and counts. */
+async function loadShowcase() {
+  const [lessons, categories] = await Promise.all([
+    contentApi.get<LessonListResponse>("/lessons?page=1&size=12").catch((err) => {
+      console.error("home: could not load lessons", err);
+      return null;
+    }),
+    contentApi.get<CategoryTreeResponse[]>("/categories").catch((err) => {
+      console.error("home: could not load categories", err);
+      return [] as CategoryTreeResponse[];
+    }),
+  ]);
+  return { lessons: lessons?.items ?? [], lessonTotal: lessons?.total ?? 0, categories };
+}
+
+function Shortcut({
+  href,
+  icon: Icon,
+  title,
+  text,
+  tone,
+  index,
+}: {
+  href: string;
+  icon: LucideIcon;
+  title: string;
+  text: string;
+  tone: string;
+  index: number;
+}) {
+  return (
+    <Link
+      href={href}
+      style={{ "--i": index } as React.CSSProperties}
+      className="animate-plop clay-press group flex flex-col gap-5 rounded-xl bg-surface p-6 shadow-sm hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40"
+    >
+      <span
+        className={cn(
+          "flex size-16 -rotate-6 items-center justify-center rounded-lg clay-fill transition-transform duration-300 ease-[var(--ease-spring)] group-hover:rotate-6",
+          tone,
+        )}
+      >
+        <Icon className="size-8" strokeWidth={2.25} aria-hidden />
+      </span>
+      <span className="space-y-1">
+        <span className="block text-h3 text-text group-hover:text-primary">{title}</span>
+        <span className="block text-body text-text-muted">{text}</span>
+      </span>
+      <span className="mt-auto inline-flex items-center gap-2 font-display text-[17px] font-bold text-primary">
+        Mở
+        <ArrowRight
+          className="size-5 transition-transform group-hover:translate-x-1"
+          strokeWidth={2.75}
+          aria-hidden
+        />
+      </span>
+    </Link>
+  );
+}
+
 export default async function HomePage() {
   const session = await getSession();
   const profile = await loadProfile(session);
 
-  // Signed-out visitors get the same layout with every action pointing at
-  // /login — one page to maintain instead of two that drift apart.
-  const learnHref = profile ? "/lessons" : "/login";
-  const vipHref = profile ? "/checkout" : "/login";
+  if (!profile) {
+    const showcase = await loadShowcase();
+    return (
+      <div className="min-h-svh">
+        <Header />
+        <main>
+          <Landing {...showcase} />
+        </main>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-svh bg-background">
-      <Header
-        user={
-          profile
-            ? { fullName: profile.full_name, isVip: profile.is_vip, role: profile.role }
-            : undefined
-        }
-      />
+    <div className="min-h-svh">
+      <Header user={{ fullName: profile.full_name, isVip: profile.is_vip, role: profile.role }} />
 
-      <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
-        <section className="space-y-2">
-          {profile ? (
-            <>
-              <div className="flex items-center gap-3">
-                <h1 className="text-h1 text-text">Chào {profile.full_name}!</h1>
-                {profile.is_vip && <VipBadge />}
-              </div>
-              <p className="text-body text-text-muted">
-                Hôm nay học gì tiếp? Giữ nhịp mỗi ngày một chút là cách chắc nhất để tiến bộ.
-              </p>
-            </>
+      <main className="mx-auto max-w-6xl space-y-10 px-4 pb-28 pt-8 sm:px-6 lg:pb-16">
+        <section className="animate-rise-in space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-h1 text-text">Chào {profile.full_name}!</h1>
+            {profile.is_vip && <VipBadge />}
+          </div>
+          <p className="text-body-lg text-text-muted">
+            Hôm nay học gì tiếp? Mỗi ngày một chút là cách chắc nhất để tiến bộ.
+          </p>
+        </section>
+
+        <section aria-label="Lối tắt" className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <Shortcut
+            index={0}
+            href="/categories"
+            icon={BookOpen}
+            title="Học bài"
+            text="Kho bài từ vựng và ngữ pháp theo chủ đề, kèm trắc nghiệm."
+            tone="bg-primary text-primary-foreground"
+          />
+          <Shortcut
+            index={1}
+            href="/history"
+            icon={History}
+            title="Tiến độ"
+            text="Xem lại điểm các bài quiz đã làm."
+            tone="bg-clay-mint text-text"
+          />
+          {profile.is_vip ? (
+            <Shortcut
+              index={2}
+              href="/profile"
+              icon={UserRound}
+              title="Hồ sơ của bạn"
+              text="Cập nhật họ tên, đổi mật khẩu, xem hạn VIP."
+              tone="bg-clay-sky text-text"
+            />
           ) : (
-            <>
-              <h1 className="text-h1 text-text">Học tiếng Anh mỗi ngày một chút</h1>
-              <p className="text-body text-text-muted">
-                Bài học từ vựng và ngữ pháp theo chủ đề, kèm trắc nghiệm và nhắc học hằng ngày. Tạo
-                tài khoản miễn phí để bắt đầu.
-              </p>
-              <div className="flex gap-3 pt-2">
-                <Button asChild>
-                  <Link href="/register">Bắt đầu miễn phí</Link>
-                </Button>
-                <Button asChild variant="outline">
-                  <Link href="/login">Tôi đã có tài khoản</Link>
-                </Button>
-              </div>
-            </>
+            <Shortcut
+              index={2}
+              href="/checkout"
+              icon={Crown}
+              title="Nâng cấp VIP"
+              text="Mở khoá toàn bộ bài học VIP."
+              tone="bg-secondary text-secondary-foreground"
+            />
           )}
         </section>
-
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Card>
-            <CardHeader>
-              <BookOpen className="size-6 text-primary" aria-hidden />
-              <CardTitle>Học bài</CardTitle>
-              <CardDescription>
-                Kho bài học từ vựng và ngữ pháp theo chủ đề, kèm trắc nghiệm.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {/* /lessons does not exist yet — pointed at it anyway so this
-                  page needs no edit once the content UI lands. */}
-              <Button asChild variant="outline" size="sm">
-                <Link href={learnHref}>Vào kho bài học</Link>
-              </Button>
-            </CardContent>
-          </Card>
-
-          {!profile?.is_vip && (
-            <Card>
-              <CardHeader>
-                <Crown className="size-6 text-secondary" aria-hidden />
-                <CardTitle>Nâng cấp VIP</CardTitle>
-                <CardDescription>Mở khoá toàn bộ bài học VIP, học không giới hạn.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button asChild variant="secondary" size="sm">
-                  <Link href={vipHref}>Xem gói VIP</Link>
-                </Button>
-              </CardContent>
-            </Card>
-          )}
-
-          {profile && (
-            <Card>
-              <CardHeader>
-                <UserRound className="size-6 text-primary" aria-hidden />
-                <CardTitle>Hồ sơ của bạn</CardTitle>
-                <CardDescription>Cập nhật họ tên, đổi mật khẩu, xem hạn VIP.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button asChild variant="outline" size="sm">
-                  <Link href="/profile">Mở hồ sơ</Link>
-                </Button>
-              </CardContent>
-            </Card>
-          )}
-        </section>
-
-        {profile && (
-          <section>
-            <Card className="border-dashed">
-              <CardHeader>
-                <Sparkles className="size-6 text-secondary" aria-hidden />
-                <CardTitle>Gợi ý cho bạn</CardTitle>
-                <CardDescription>
-                  Sắp ra mắt — hệ thống sẽ gợi ý bài học tiếp theo dựa trên điểm số và chủ đề bạn
-                  đang theo đuổi.
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          </section>
-        )}
       </main>
     </div>
   );

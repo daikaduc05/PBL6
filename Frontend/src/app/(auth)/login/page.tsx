@@ -54,13 +54,13 @@ function LoginForm() {
   }
 
   return (
-    <Card className="shadow-lg">
+    <Card className="tape animate-plop rounded-xl shadow-lg">
       <CardHeader>
-        <CardTitle>Đăng nhập</CardTitle>
+        <CardTitle className="text-h1">Đăng nhập</CardTitle>
         <CardDescription>Chào mừng bạn quay lại English Self-Study.</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
           <div>
             <Label htmlFor="email">Email</Label>
             <Input
@@ -68,7 +68,7 @@ function LoginForm() {
               type="email"
               autoComplete="email"
               error={!!errors.email}
-              className="mt-1.5"
+              className="mt-2"
               {...register("email")}
             />
             <FieldError>{errors.email?.message}</FieldError>
@@ -77,7 +77,10 @@ function LoginForm() {
           <div>
             <div className="flex items-center justify-between">
               <Label htmlFor="password">Mật khẩu</Label>
-              <Link href="/forgot-password" className="text-sm text-primary hover:underline">
+              <Link
+                href="/forgot-password"
+                className="text-body-sm font-bold text-primary hover:underline"
+              >
                 Quên mật khẩu?
               </Link>
             </div>
@@ -86,22 +89,29 @@ function LoginForm() {
               type="password"
               autoComplete="current-password"
               error={!!errors.password}
-              className="mt-1.5"
+              className="mt-2"
               {...register("password")}
             />
             <FieldError>{errors.password?.message}</FieldError>
           </div>
 
-          {formError && <p className="text-sm text-danger">{formError}</p>}
+          {formError && (
+            <p
+              role="alert"
+              className="animate-shake rounded-md bg-danger/10 px-4 py-3 text-body-sm font-bold text-danger"
+            >
+              {formError}
+            </p>
+          )}
 
-          <Button type="submit" className="w-full" loading={isSubmitting}>
+          <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
             Đăng nhập
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-text-muted">
+        <p className="mt-6 text-center text-body text-text-muted">
           Chưa có tài khoản?{" "}
-          <Link href="/register" className="font-medium text-primary hover:underline">
+          <Link href="/register" className="font-extrabold text-primary hover:underline">
             Đăng ký
           </Link>
         </p>

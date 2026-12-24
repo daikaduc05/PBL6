@@ -1,11 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, ScrollText } from "lucide-react";
+import { ChevronLeft, ChevronRight, ScrollText } from "lucide-react";
 import { useAuditLogs } from "@/hooks/use-audit-logs";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState, ErrorState, Skeleton } from "@/components/ui/state";
 
 const ACTION_LABELS: Record<string, string> = {
   STUDENT_UPDATE: "Sửa thông tin học viên",
@@ -18,6 +21,9 @@ const ACTION_LABELS: Record<string, string> = {
   EDITOR_DELETE: "Xóa biên tập viên",
 };
 
+const TH =
+  "sticky top-0 whitespace-nowrap bg-surface-2 px-4 py-3 text-left font-display text-[15px] font-bold text-text-muted";
+
 function formatDetails(details: Record<string, unknown> | null): string {
   if (!details) return "—";
   return Object.entries(details)
@@ -29,71 +35,95 @@ function formatDetails(details: Record<string, unknown> | null): string {
 export default function AdminAuditLogsPage() {
   const [page, setPage] = useState(1);
   const [action, setAction] = useState("all");
-  const { data, isLoading, isError } = useAuditLogs({ page, action });
+  const { data, isLoading, isError, refetch } = useAuditLogs({ page, action });
 
   const items = data?.items ?? [];
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-4">
-        <CardTitle className="flex items-center gap-2">
-          <ScrollText className="size-5" />
-          Nhật ký thao tác quản trị
-        </CardTitle>
-        <select
-          className="rounded-lg border border-border bg-surface-1 px-3 py-2 text-body-sm"
-          value={action}
-          onChange={(e) => {
-            setAction(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="all">Tất cả thao tác</option>
-          {Object.entries(ACTION_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
+    <div className="space-y-6">
+      <PageHeader
+        title="Nhật ký thao tác"
+        description="Mọi thao tác quản trị trên học viên và biên tập viên, mới nhất ở trên cùng."
+        actions={
+          <Select
+            aria-label="Lọc theo thao tác"
+            wrapperClassName="w-full sm:w-72"
+            value={action}
+            onChange={(e) => {
+              setAction(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="all">Tất cả thao tác</option>
+            {Object.entries(ACTION_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        }
+      />
+
+      {isLoading ? (
+        <Card className="space-y-3 p-5">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-11 w-full" />
           ))}
-        </select>
-      </CardHeader>
-      <CardContent>
-        {isLoading ? (
-          <div className="flex justify-center py-10">
-            <Loader2 className="size-6 animate-spin text-text-muted" />
-          </div>
-        ) : isError ? (
-          <p className="py-10 text-center text-text-muted">Không tải được nhật ký.</p>
-        ) : items.length === 0 ? (
-          <p className="py-10 text-center text-text-muted">Chưa có thao tác nào được ghi lại.</p>
-        ) : (
+        </Card>
+      ) : isError ? (
+        <ErrorState
+          title="Không tải được nhật ký"
+          action={
+            <Button variant="outline" onClick={() => refetch()}>
+              Thử lại
+            </Button>
+          }
+        />
+      ) : items.length === 0 ? (
+        <EmptyState
+          icon={ScrollText}
+          title="Chưa có thao tác nào"
+          description="Khi quản trị viên thay đổi học viên hoặc biên tập viên, thao tác sẽ xuất hiện ở đây."
+        />
+      ) : (
+        <Card className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-body-sm">
+            <table className="w-full min-w-[760px] text-body-sm">
               <thead>
-                <tr className="border-b border-border text-left text-text-muted">
-                  <th className="py-2 pr-4 font-medium">Thời điểm</th>
-                  <th className="py-2 pr-4 font-medium">Người thực hiện</th>
-                  <th className="py-2 pr-4 font-medium">Thao tác</th>
-                  <th className="py-2 pr-4 font-medium">Đối tượng</th>
-                  <th className="py-2 pr-4 font-medium">Chi tiết</th>
-                  <th className="py-2 font-medium">Kết quả</th>
+                <tr>
+                  <th className={TH}>Thời điểm</th>
+                  <th className={TH}>Người thực hiện</th>
+                  <th className={TH}>Thao tác</th>
+                  <th className={TH}>Đối tượng</th>
+                  <th className={TH}>Chi tiết</th>
+                  <th className={TH}>Kết quả</th>
                 </tr>
               </thead>
               <tbody>
                 {items.map((log) => (
-                  <tr key={log.id} className="border-b border-border/60 align-top">
-                    <td className="py-2 pr-4 whitespace-nowrap">
+                  <tr
+                    key={log.id}
+                    className="border-t-2 border-surface-2 align-top transition-colors hover:bg-primary/5"
+                  >
+                    <td className="tabular whitespace-nowrap px-4 py-3.5 text-text">
                       {new Date(log.created_at).toLocaleString("vi-VN")}
                     </td>
-                    <td className="py-2 pr-4 font-mono text-xs">{log.actor_id.slice(0, 8)}</td>
-                    <td className="py-2 pr-4">{ACTION_LABELS[log.action] ?? log.action}</td>
-                    <td className="py-2 pr-4 font-mono text-xs">
+                    <td className="px-4 py-3.5 font-mono text-xs text-text-muted">
+                      {log.actor_id.slice(0, 8)}
+                    </td>
+                    <td className="px-4 py-3.5 font-bold text-text">
+                      {ACTION_LABELS[log.action] ?? log.action}
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-xs text-text-muted">
                       {log.target_id ? log.target_id.slice(0, 8) : "—"}
                     </td>
-                    <td className="py-2 pr-4 text-text-muted">{formatDetails(log.details)}</td>
-                    <td className="py-2">
+                    <td className="max-w-xs px-4 py-3.5 text-text-muted">
+                      {formatDetails(log.details)}
+                    </td>
+                    <td className="px-4 py-3.5">
                       <Badge variant={log.result === "SUCCESS" ? "success" : "danger"}>
-                        {log.result === "SUCCESS" ? "Thành công" : "Thất bại"}
+                        {log.result === "SUCCESS" ? "✓ Thành công" : "✕ Thất bại"}
                       </Badge>
                     </td>
                   </tr>
@@ -101,32 +131,34 @@ export default function AdminAuditLogsPage() {
               </tbody>
             </table>
           </div>
-        )}
 
-        {data && data.total > data.size && (
-          <div className="mt-4 flex items-center justify-end gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              Trước
-            </Button>
-            <span className="text-body-sm text-text-muted">
-              Trang {page}/{totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Sau
-            </Button>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+          {data && data.total > data.size && (
+            <div className="flex items-center justify-end gap-3 border-t-2 border-surface-2 px-4 py-3">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                <ChevronLeft className="size-4" aria-hidden />
+                Trước
+              </Button>
+              <span className="tabular font-display font-bold text-text-muted">
+                Trang {page}/{totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Sau
+                <ChevronRight className="size-4" aria-hidden />
+              </Button>
+            </div>
+          )}
+        </Card>
+      )}
+    </div>
   );
 }

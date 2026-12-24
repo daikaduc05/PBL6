@@ -17,7 +17,7 @@ export function AdminNav({ role }: { role: string }) {
   const isAdmin = role.toUpperCase() === "ADMIN";
 
   const tabs = [
-    { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/admin/dashboard", label: "Tổng quan", icon: LayoutDashboard },
     { href: "/admin/moderation", label: "Kiểm duyệt", icon: ShieldCheck },
     { href: "/admin/lessons", label: "Bài học", icon: BookOpen },
     { href: "/admin/categories", label: "Danh mục", icon: FolderTree },
@@ -30,8 +30,11 @@ export function AdminNav({ role }: { role: string }) {
   ];
 
   return (
-    <nav className="mb-6 flex overflow-x-auto border-b border-border bg-surface-1/50 p-1.5 rounded-xl">
-      <div className="flex gap-1.5">
+    <nav
+      aria-label="Khu quản trị"
+      className="-mx-4 mb-8 overflow-x-auto px-4 [mask-image:linear-gradient(to_right,black_85%,transparent)] [scrollbar-width:none] sm:mx-0 sm:px-0 sm:[mask-image:none]"
+    >
+      <ul className="flex gap-2.5 py-1">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive =
@@ -39,22 +42,25 @@ export function AdminNav({ role }: { role: string }) {
             (tab.href !== "/admin/dashboard" && pathname.startsWith(tab.href));
 
           return (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              className={cn(
-                "flex items-center gap-2 rounded-lg px-3.5 py-2 text-body-sm font-medium transition-all whitespace-nowrap",
-                isActive
-                  ? "bg-primary text-white font-semibold shadow-sm"
-                  : "text-text-muted hover:bg-surface-2 hover:text-text",
-              )}
-            >
-              <Icon className="size-4" />
-              <span>{tab.label}</span>
-            </Link>
+            <li key={tab.href}>
+              <Link
+                href={tab.href}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "clay-press flex h-11 items-center gap-2 whitespace-nowrap rounded-full px-4 font-display text-[16px] font-bold",
+                  "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30",
+                  isActive
+                    ? "bg-primary text-primary-foreground clay-fill"
+                    : "bg-surface text-text shadow-sm hover:text-primary",
+                )}
+              >
+                <Icon className="size-5" strokeWidth={2.25} aria-hidden />
+                {tab.label}
+              </Link>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </nav>
   );
 }

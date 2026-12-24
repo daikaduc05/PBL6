@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Crown, Sparkles } from "lucide-react";
+import { Crown, KeyRound, Save, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label, FieldError } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Spinner } from "@/components/ui/spinner";
+import { LoadingState } from "@/components/ui/state";
 import { useProfile, useUpdateProfile, useChangePassword } from "@/hooks/use-profile";
 import { useToast } from "@/hooks/use-toast";
 import { errorMessageFor } from "@/lib/error-messages";
@@ -66,96 +66,120 @@ export default function ProfilePage() {
   }
 
   if (isLoading || !profile) {
-    return (
-      <div className="flex justify-center py-16">
-        <Spinner />
-      </div>
-    );
+    return <LoadingState label="Đang tải hồ sơ..." />;
   }
 
-  return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="text-h1 text-text">Thông tin cá nhân</h1>
+  const initials =
+    profile.full_name
+      .trim()
+      .split(/\s+/)
+      .map((w) => w[0])
+      .filter(Boolean)
+      .slice(-2)
+      .join("")
+      .toUpperCase() || "?";
 
-      <Card
+  return (
+    <div className="mx-auto max-w-2xl space-y-8">
+      {/* Identity piece */}
+      <section
+        aria-label="Hồ sơ"
+        className="animate-plop relative overflow-hidden rounded-xl bg-primary p-6 text-primary-foreground shadow-primary sm:p-8"
+      >
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -right-10 -top-12 size-44 rounded-full bg-white/10"
+        />
+        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
+          <span className="flex size-24 shrink-0 -rotate-6 items-center justify-center rounded-xl bg-secondary font-display text-4xl font-extrabold text-secondary-foreground clay-fill">
+            {initials}
+          </span>
+          <div className="min-w-0 space-y-2">
+            <h1 className="text-h1 break-words">{profile.full_name}</h1>
+            <p className="text-body text-primary-foreground/80">{profile.email}</p>
+          </div>
+        </div>
+      </section>
+
+      {/* Membership */}
+      <section
+        aria-label="Gói thành viên"
         className={cn(
-          "overflow-hidden",
-          profile.is_vip && "border-secondary/40 bg-gradient-to-br from-secondary/15 to-surface",
+          "flex flex-col gap-4 rounded-xl p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6",
+          profile.is_vip
+            ? "bg-gradient-to-b from-secondary-soft to-secondary text-secondary-foreground clay-fill"
+            : "bg-surface shadow-sm",
         )}
       >
-        <CardContent className="flex items-center justify-between gap-4 p-6">
-          <div className="flex items-center gap-4">
-            <span
-              className={cn(
-                "flex size-12 shrink-0 items-center justify-center rounded-full",
-                profile.is_vip
-                  ? "bg-gradient-to-br from-secondary to-amber-400 shadow-md"
-                  : "bg-surface-2",
-              )}
-            >
-              {profile.is_vip ? (
-                <Crown className="size-6 text-secondary-foreground" aria-hidden />
-              ) : (
-                <Sparkles className="size-6 text-text-muted" aria-hidden />
-              )}
-            </span>
-            <div>
-              <p className="text-h3 text-text">
-                {profile.is_vip ? "Thành viên VIP" : "Thành viên thường"}
-              </p>
-              <p className="text-body-sm text-text-muted">
-                {profile.is_vip && profile.vip_expired_at
-                  ? `Hết hạn ngày ${formatDate(profile.vip_expired_at)}`
-                  : "Nâng cấp để mở khoá toàn bộ nội dung."}
-              </p>
-            </div>
+        <div className="flex items-center gap-4">
+          <span
+            className={cn(
+              "flex size-14 shrink-0 items-center justify-center rounded-lg",
+              profile.is_vip ? "bg-surface shadow-sm" : "bg-surface-2",
+            )}
+          >
+            {profile.is_vip ? (
+              <Crown className="size-8 fill-secondary text-warning" strokeWidth={2} aria-hidden />
+            ) : (
+              <Sparkles className="size-7 text-primary" strokeWidth={2.25} aria-hidden />
+            )}
+          </span>
+          <div>
+            <p className="text-h3">{profile.is_vip ? "Thành viên VIP" : "Thành viên thường"}</p>
+            <p className={cn("text-body", profile.is_vip ? "opacity-80" : "text-text-muted")}>
+              {profile.is_vip && profile.vip_expired_at
+                ? `Hết hạn ngày ${formatDate(profile.vip_expired_at)}`
+                : "Nâng cấp để mở khoá toàn bộ bài học VIP."}
+            </p>
           </div>
-          {!profile.is_vip && (
-            <Button asChild size="sm" variant="secondary" className="shrink-0">
-              <Link href="/checkout">
-                <Crown className="size-4" aria-hidden />
-                Nâng cấp
-              </Link>
-            </Button>
-          )}
-        </CardContent>
-      </Card>
+        </div>
+        {!profile.is_vip && (
+          <Button asChild variant="secondary" className="shrink-0">
+            <Link href="/checkout">
+              <Crown className="size-5" strokeWidth={2.5} aria-hidden />
+              Nâng cấp VIP
+            </Link>
+          </Button>
+        )}
+      </section>
 
-      <Card>
+      <Card className="rounded-xl">
         <CardHeader>
-          <CardTitle>Thông tin cơ bản</CardTitle>
+          <CardTitle className="text-h2">Thông tin cơ bản</CardTitle>
         </CardHeader>
         <CardContent>
-          <form onSubmit={profileForm.handleSubmit(onSaveProfile)} className="space-y-4" noValidate>
+          <form onSubmit={profileForm.handleSubmit(onSaveProfile)} className="space-y-5" noValidate>
             <div>
-              <Label>Email</Label>
-              <Input value={profile.email} disabled className="mt-1.5" />
+              <Label htmlFor="email">Email</Label>
+              <Input id="email" value={profile.email} disabled className="mt-2" />
             </div>
             <div>
               <Label htmlFor="full_name">Họ tên</Label>
               <Input
                 id="full_name"
+                autoComplete="name"
                 error={!!profileForm.formState.errors.full_name}
-                className="mt-1.5"
+                className="mt-2"
                 {...profileForm.register("full_name")}
               />
               <FieldError>{profileForm.formState.errors.full_name?.message}</FieldError>
             </div>
             <Button type="submit" loading={profileForm.formState.isSubmitting}>
+              <Save className="size-5" strokeWidth={2.5} aria-hidden />
               Lưu thay đổi
             </Button>
           </form>
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="rounded-xl">
         <CardHeader>
-          <CardTitle>Đổi mật khẩu</CardTitle>
+          <CardTitle className="text-h2">Đổi mật khẩu</CardTitle>
         </CardHeader>
         <CardContent>
           <form
             onSubmit={passwordForm.handleSubmit(onChangePassword)}
-            className="space-y-4"
+            className="space-y-5"
             noValidate
           >
             <div>
@@ -165,36 +189,39 @@ export default function ProfilePage() {
                 type="password"
                 autoComplete="current-password"
                 error={!!passwordForm.formState.errors.current_password}
-                className="mt-1.5"
+                className="mt-2"
                 {...passwordForm.register("current_password")}
               />
               <FieldError>{passwordForm.formState.errors.current_password?.message}</FieldError>
             </div>
-            <div>
-              <Label htmlFor="new_password">Mật khẩu mới</Label>
-              <Input
-                id="new_password"
-                type="password"
-                autoComplete="new-password"
-                error={!!passwordForm.formState.errors.new_password}
-                className="mt-1.5"
-                {...passwordForm.register("new_password")}
-              />
-              <FieldError>{passwordForm.formState.errors.new_password?.message}</FieldError>
-            </div>
-            <div>
-              <Label htmlFor="confirm_password">Xác nhận mật khẩu mới</Label>
-              <Input
-                id="confirm_password"
-                type="password"
-                autoComplete="new-password"
-                error={!!passwordForm.formState.errors.confirm_password}
-                className="mt-1.5"
-                {...passwordForm.register("confirm_password")}
-              />
-              <FieldError>{passwordForm.formState.errors.confirm_password?.message}</FieldError>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="new_password">Mật khẩu mới</Label>
+                <Input
+                  id="new_password"
+                  type="password"
+                  autoComplete="new-password"
+                  error={!!passwordForm.formState.errors.new_password}
+                  className="mt-2"
+                  {...passwordForm.register("new_password")}
+                />
+                <FieldError>{passwordForm.formState.errors.new_password?.message}</FieldError>
+              </div>
+              <div>
+                <Label htmlFor="confirm_password">Nhập lại mật khẩu mới</Label>
+                <Input
+                  id="confirm_password"
+                  type="password"
+                  autoComplete="new-password"
+                  error={!!passwordForm.formState.errors.confirm_password}
+                  className="mt-2"
+                  {...passwordForm.register("confirm_password")}
+                />
+                <FieldError>{passwordForm.formState.errors.confirm_password?.message}</FieldError>
+              </div>
             </div>
             <Button type="submit" variant="outline" loading={passwordForm.formState.isSubmitting}>
+              <KeyRound className="size-5" strokeWidth={2.5} aria-hidden />
               Đổi mật khẩu
             </Button>
           </form>

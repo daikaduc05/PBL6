@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { LEVELS } from "@/lib/lesson";
 import type { LessonLevel } from "@/types/content";
 
 export interface LevelFilterProps {
@@ -7,31 +8,44 @@ export interface LevelFilterProps {
   className?: string;
 }
 
-const LEVELS: { key: LessonLevel | "all"; label: string }[] = [
-  { key: "all", label: "Tất cả cấp độ" },
-  { key: "easy", label: "Cơ bản" },
-  { key: "medium", label: "Trung bình" },
-  { key: "hard", label: "Nâng cao" },
-];
+const OPTIONS: (LessonLevel | "all")[] = ["all", "easy", "medium", "hard"];
 
+/** Level chips wear their level's clay colour when chosen, matching the
+ * caps on the lesson cards they filter. */
 export function LevelFilter({ value, onChange, className }: LevelFilterProps) {
   return (
-    <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
-      {LEVELS.map((lvl) => {
-        const isActive = value === lvl.key;
+    <div
+      role="group"
+      aria-label="Cấp độ"
+      className={cn("flex flex-wrap items-center gap-2.5", className)}
+    >
+      {OPTIONS.map((key) => {
+        const isActive = value === key;
+        const level = key === "all" ? null : LEVELS[key];
         return (
           <button
-            key={lvl.key}
+            key={key}
             type="button"
-            onClick={() => onChange(lvl.key)}
+            aria-pressed={isActive}
+            onClick={() => onChange(key)}
             className={cn(
-              "rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors",
+              "clay-press inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full px-5 font-display text-[16px] font-bold",
+              "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30",
               isActive
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "bg-surface-2 text-text-muted hover:bg-surface-3 hover:text-text",
+                ? cn(
+                    "clay-fill",
+                    level ? cn(level.clay, "text-text") : "bg-primary text-primary-foreground",
+                  )
+                : "bg-surface text-text shadow-sm hover:text-primary",
             )}
           >
-            {lvl.label}
+            {level && (
+              <span
+                aria-hidden
+                className={cn("size-3 rounded-full", isActive ? "bg-text/80" : level.clay)}
+              />
+            )}
+            {level ? level.label : "Mọi cấp độ"}
           </button>
         );
       })}

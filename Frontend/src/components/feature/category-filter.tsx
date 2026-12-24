@@ -8,6 +8,18 @@ export interface CategoryFilterProps {
   className?: string;
 }
 
+/** Shared chip look for every single-choice filter row: a white clay pill
+ * that turns violet and sinks in when chosen. */
+export function chipClass(active: boolean) {
+  return cn(
+    "clay-press h-11 whitespace-nowrap rounded-full px-5 font-display text-[16px] font-bold",
+    "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30",
+    active
+      ? "bg-primary text-primary-foreground clay-fill"
+      : "bg-surface text-text shadow-sm hover:text-primary",
+  );
+}
+
 export function CategoryFilter({
   categories,
   selectedCategoryId,
@@ -15,38 +27,31 @@ export function CategoryFilter({
   className,
 }: CategoryFilterProps) {
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", className)}>
+    <div
+      role="group"
+      aria-label="Chủ đề"
+      className={cn("flex flex-wrap items-center gap-2.5", className)}
+    >
       <button
         type="button"
+        aria-pressed={selectedCategoryId === null}
         onClick={() => onSelectCategory(null)}
-        className={cn(
-          "rounded-lg px-3 py-1.5 text-body-sm font-medium transition-colors",
-          selectedCategoryId === null
-            ? "bg-primary/10 text-primary font-semibold border border-primary/20"
-            : "text-text-muted hover:bg-surface-2 hover:text-text",
-        )}
+        className={chipClass(selectedCategoryId === null)}
       >
         Tất cả chủ đề
       </button>
 
-      {categories.map((cat) => {
-        const isSelected = selectedCategoryId === cat.id;
-        return (
-          <button
-            key={cat.id}
-            type="button"
-            onClick={() => onSelectCategory(cat.id)}
-            className={cn(
-              "rounded-lg px-3 py-1.5 text-body-sm font-medium transition-colors",
-              isSelected
-                ? "bg-primary/10 text-primary font-semibold border border-primary/20"
-                : "text-text-muted hover:bg-surface-2 hover:text-text",
-            )}
-          >
-            {cat.name}
-          </button>
-        );
-      })}
+      {categories.map((cat) => (
+        <button
+          key={cat.id}
+          type="button"
+          aria-pressed={selectedCategoryId === cat.id}
+          onClick={() => onSelectCategory(cat.id)}
+          className={chipClass(selectedCategoryId === cat.id)}
+        >
+          {cat.name}
+        </button>
+      ))}
     </div>
   );
 }

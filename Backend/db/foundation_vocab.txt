@@ -1,0 +1,36 @@
+toeic-450-01|clerk=nhân viên;folders=bìa hồ sơ;shelf=kệ
+toeic-450-02|badge=thẻ ra vào;opposite=đối diện;lifts=thang máy
+toeic-450-03|meet=gặp mặt;site visit=chuyến đi thực địa;That works for me=tôi thấy lịch đó phù hợp
+toeic-450-04|fog=sương mù;ferry=phà;terminal=nhà chờ
+toeic-450-05|supplier=nhà cung cấp;samples=mẫu hàng;inspect=kiểm tra
+toeic-450-06|notebook=vở ghi;free=miễn phí;per order=mỗi đơn hàng
+toeic-700-01|cover my shift=làm thay ca của tôi;tonight=tối nay;train=tàu hỏa
+toeic-700-02|scratched=bị trầy xước;refund=hoàn tiền;replacement=hàng thay thế
+toeic-700-03|portal=cổng thông tin;urgent requests=yêu cầu khẩn;Routine tickets=phiếu hỗ trợ thông thường
+toeic-700-04|less expensive=rẻ hơn;fewer visits=ít lượt đến hơn;spare parts=phụ tùng
+toeic-700-05|draft=bản nháp;budget=ngân sách;circulation=việc lưu hành
+toeic-700-06|seat=ghế ngồi;moved=chuyển địa điểm;remain valid=vẫn có hiệu lực
+toeic-900-01|signed off on=phê duyệt;proposal=đề xuất;revised figures=số liệu đã chỉnh sửa
+toeic-900-02|rooftop=sân thượng;provided that=với điều kiện là;confirmed=xác nhận
+toeic-900-03|pilot=thử nghiệm;deferred=hoãn lại;compliance staff=nhân viên phụ trách tuân thủ
+toeic-900-04|shipment=lô hàng;vendor=bên bán;at its own expense=tự chịu chi phí
+toeic-900-05|Receipts=biên lai;mandatory=bắt buộc;signature=chữ ký
+toeic-900-06|back order=hàng chờ giao;Freight=phí vận chuyển;waived=được miễn
+ielts-beginner-01|surname=họ;live=sinh sống;Road=đường
+ielts-beginner-02|cycling=đạp xe;relax=thư giãn;river=sông
+ielts-beginner-03|weekdays=ngày trong tuần từ thứ hai đến thứ sáu;closed=đóng cửa;available=có sẵn
+ielts-beginner-04|flooded=làm ngập;pitch=sân thi đấu;indoors=trong nhà
+ielts-beginner-05|flat=căn hộ;campus=khuôn viên trường;bus fare=tiền xe buýt
+ielts-beginner-06|chose=đã chọn;attracted=thu hút;twice=gấp đôi
+ielts-55-01|south gate=cổng phía nam;fountain=đài phun nước;lab=phòng thí nghiệm
+ielts-55-02|attend=tham gia;orientation=buổi định hướng;optional=không bắt buộc
+ielts-55-03|missed=lỡ chuyến;offered me a lift=đề nghị cho tôi đi nhờ;timetable=lịch chạy xe
+ielts-55-04|Rail use=mức sử dụng đường sắt;rose=tăng;fell=giảm
+ielts-55-05|widen access=mở rộng cơ hội tiếp cận;travel costs=chi phí đi lại;rural=thuộc nông thôn
+ielts-55-06|clinic=phòng khám;reminders=lời nhắc;unchanged=không thay đổi
+ielts-70-01|interviews=phỏng vấn;survey=khảo sát;pilot=giai đoạn thử nghiệm
+ielts-70-02|automated marking=chấm điểm tự động;dialects=phương ngữ;linguistic diversity=sự đa dạng ngôn ngữ
+ielts-70-03|output=sản lượng;respectively=lần lượt;throughout=suốt giai đoạn
+ielts-70-04|feedback=phản hồi;strain budgets=gây áp lực ngân sách;prioritise=ưu tiên
+ielts-70-05|Remote work=làm việc từ xa;ease congestion=giảm ùn tắc;coverage=độ phủ sóng
+ielts-70-06|Participants=người tham gia;stress=căng thẳng;infer causation=suy ra quan hệ nhân quả

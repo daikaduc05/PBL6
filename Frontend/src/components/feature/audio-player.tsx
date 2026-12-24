@@ -61,7 +61,7 @@ export function AudioPlayer({ src, title = "Luyện nghe bài học", className 
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 rounded-xl border border-border bg-surface-2/60 p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:gap-6",
+        "flex flex-col gap-4 rounded-lg bg-surface p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-5",
         className,
       )}
     >
@@ -77,25 +77,24 @@ export function AudioPlayer({ src, title = "Luyện nghe bài học", className 
       <div className="flex items-center gap-3">
         <Button
           type="button"
-          size="sm"
-          variant="outline"
+          size="icon"
           onClick={togglePlay}
           aria-label={isPlaying ? "Tạm dừng audio" : "Phát audio"}
-          className="size-10 rounded-full p-0 shrink-0"
+          className="size-14 shrink-0 rounded-full"
         >
           {isPlaying ? (
-            <Pause className="size-4 text-primary" aria-hidden />
+            <Pause className="size-6 fill-current" aria-hidden />
           ) : (
-            <Play className="size-4 ml-0.5 text-primary" aria-hidden />
+            <Play className="ml-1 size-6 fill-current" aria-hidden />
           )}
         </Button>
 
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-body-sm font-semibold text-text truncate">
-            <Volume2 className="size-4 text-primary shrink-0" aria-hidden />
+          <div className="flex items-center gap-1.5 truncate font-display text-[17px] font-bold text-text">
+            <Volume2 className="size-5 shrink-0 text-primary" strokeWidth={2.5} aria-hidden />
             <span className="truncate">{title}</span>
           </div>
-          <div className="text-xs text-text-muted">
+          <div className="tabular text-body-sm text-text-muted">
             {formatTime(currentTime)} / {formatTime(duration)}
           </div>
         </div>
@@ -108,7 +107,7 @@ export function AudioPlayer({ src, title = "Luyện nghe bài học", className 
           max={duration || 100}
           value={currentTime}
           onChange={handleSeek}
-          className="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-border accent-primary"
+          className="h-3 w-full cursor-pointer appearance-none rounded-full bg-surface-2 accent-primary"
           aria-label="Thanh tiến độ phát âm thanh"
         />
       </div>

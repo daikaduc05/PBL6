@@ -1,18 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import { FolderTree, Plus, Pencil, Trash2, Loader2, X } from "lucide-react";
+import { FolderTree, Plus, Pencil, Search, Trash2 } from "lucide-react";
 import {
   useAdminCategories,
   useCreateCategory,
   useUpdateCategory,
   useDeleteCategory,
 } from "@/hooks/use-admin-categories";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogIcon } from "@/components/ui/dialog";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState, Skeleton } from "@/components/ui/state";
 import { useToast } from "@/hooks/use-toast";
 import type { CategoryTreeResponse } from "@/types/content";
+
+const TH =
+  "sticky top-0 whitespace-nowrap bg-surface-2 px-4 py-3 text-left font-display text-[15px] font-bold text-text-muted";
 
 function slugify(text: string): string {
   return text
@@ -34,11 +41,14 @@ export default function AdminCategoriesPage() {
   const [search, setSearch] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCat, setEditingCat] = useState<CategoryTreeResponse | null>(null);
+  const [deletingCat, setDeletingCat] = useState<CategoryTreeResponse | null>(null);
 
   // Form state
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [sortOrder, setSortOrder] = useState(0);
+
+  const isSaving = createMutation.isPending || updateMutation.isPending;
 
   function openCreateModal() {
     setEditingCat(null);
@@ -93,13 +103,12 @@ export default function AdminCategoriesPage() {
     }
   }
 
-  async function handleDelete(cat: CategoryTreeResponse) {
-    if (!confirm(`Bạn có chắc chắn muốn xóa danh mục "${cat.name}"?`)) {
-      return;
-    }
+  async function handleDelete() {
+    if (!deletingCat) return;
     try {
-      await deleteMutation.mutateAsync(cat.id);
+      await deleteMutation.mutateAsync(deletingCat.id);
       success("Đã xóa danh mục thành công.");
+      setDeletingCat(null);
     } catch {
       error("Không thể xóa danh mục này (có thể đang chứa bài học).");
     }
@@ -113,162 +122,206 @@ export default function AdminCategoriesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-display-sm font-bold text-text flex items-center gap-2">
-            <FolderTree className="size-6 text-primary" />
-            Quản lý danh mục
-          </h1>
-          <p className="text-body-sm text-text-muted mt-1">
-            Phân loại các chủ đề và danh mục bài học tiếng Anh cho toàn hệ thống.
-          </p>
-        </div>
-        <Button variant="primary" onClick={openCreateModal}>
-          <Plus className="size-4 mr-1.5" />
-          Thêm danh mục
-        </Button>
+      <PageHeader
+        title="Quản lý danh mục"
+        description="Phân loại các chủ đề bài học tiếng Anh cho toàn hệ thống."
+        actions={
+          <Button onClick={openCreateModal}>
+            <Plus className="size-5" strokeWidth={2.5} aria-hidden />
+            Thêm danh mục
+          </Button>
+        }
+      />
+
+      <div className="relative sm:max-w-sm">
+        <Search
+          className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-text-muted"
+          aria-hidden
+        />
+        <Input
+          type="search"
+          aria-label="Tìm danh mục"
+          placeholder="Tìm theo tên hoặc slug..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="pl-12"
+        />
       </div>
 
-      {/* Table Card */}
-      <Card>
-        <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <CardTitle className="text-heading-sm">Danh sách danh mục</CardTitle>
-          <div className="w-full sm:w-64">
+      {isLoading ? (
+        <Card className="space-y-3 p-5">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-11 w-full" />
+          ))}
+        </Card>
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon={FolderTree}
+          title={search ? "Không tìm thấy danh mục" : "Chưa có danh mục nào"}
+          description={
+            search ? "Thử một từ khóa khác." : "Tạo danh mục đầu tiên để bắt đầu phân loại bài học."
+          }
+          action={
+            search ? (
+              <Button variant="outline" onClick={() => setSearch("")}>
+                Xóa tìm kiếm
+              </Button>
+            ) : (
+              <Button onClick={openCreateModal}>
+                <Plus className="size-5" aria-hidden />
+                Thêm danh mục
+              </Button>
+            )
+          }
+        />
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-body-sm">
+              <thead>
+                <tr>
+                  <th className={TH}>Tên danh mục</th>
+                  <th className={TH}>Slug</th>
+                  <th className={`${TH} text-center`}>Thứ tự</th>
+                  <th className={`${TH} text-right`}>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((cat) => (
+                  <tr
+                    key={cat.id}
+                    className="border-t-2 border-surface-2 transition-colors hover:bg-primary/5"
+                  >
+                    <td className="px-4 py-3 font-display text-[17px] font-bold text-text">
+                      {cat.name}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs text-text-muted">{cat.slug}</td>
+                    <td className="tabular px-4 py-3 text-center font-bold text-text-muted">
+                      {cat.sort_order ?? 0}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <Button variant="ghost" size="sm" onClick={() => openEditModal(cat)}>
+                          <Pencil className="size-4" aria-hidden />
+                          Sửa
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-danger hover:bg-danger/10 hover:text-danger"
+                          onClick={() => setDeletingCat(cat)}
+                        >
+                          <Trash2 className="size-4" aria-hidden />
+                          Xóa
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {/* Create / Edit */}
+      <Dialog
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        dismissible={!isSaving}
+        title={editingCat ? "Chỉnh sửa danh mục" : "Tạo danh mục mới"}
+        icon={
+          <DialogIcon tone="primary">
+            <FolderTree aria-hidden />
+          </DialogIcon>
+        }
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSaving}
+              onClick={() => setIsModalOpen(false)}
+            >
+              Hủy
+            </Button>
+            <Button type="submit" form="category-form" loading={isSaving}>
+              {editingCat ? "Cập nhật" : "Tạo mới"}
+            </Button>
+          </>
+        }
+      >
+        <form id="category-form" onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="cat-name">
+              Tên danh mục <span className="text-danger">*</span>
+            </Label>
             <Input
+              id="cat-name"
+              data-autofocus
               type="text"
-              placeholder="Tìm theo tên hoặc slug..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              placeholder="VD: Ngữ pháp tiếng Anh"
+              value={name}
+              onChange={(e) => handleNameChange(e.target.value)}
+              required
             />
           </div>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="flex flex-col items-center justify-center py-12 text-text-muted">
-              <Loader2 className="size-8 animate-spin mb-3 text-primary" />
-              <p>Đang tải danh mục...</p>
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="py-12 text-center text-text-muted">
-              <p>Chưa có danh mục nào hoặc không tìm thấy kết quả phù hợp.</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-body-sm">
-                <thead className="border-b border-border bg-surface-2/50 text-caption font-semibold text-text-muted uppercase">
-                  <tr>
-                    <th className="px-4 py-3">Tên danh mục</th>
-                    <th className="px-4 py-3">Slug</th>
-                    <th className="px-4 py-3 text-center">Thứ tự</th>
-                    <th className="px-4 py-3 text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {filtered.map((cat) => (
-                    <tr key={cat.id} className="hover:bg-surface-2/30 transition-colors">
-                      <td className="px-4 py-3 font-medium text-text">{cat.name}</td>
-                      <td className="px-4 py-3 font-mono text-caption text-text-muted">
-                        {cat.slug}
-                      </td>
-                      <td className="px-4 py-3 text-center text-text-muted">
-                        {cat.sort_order ?? 0}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <Button variant="ghost" size="sm" onClick={() => openEditModal(cat)}>
-                            <Pencil className="size-3.5 mr-1" />
-                            Sửa
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-danger hover:bg-danger/10 hover:text-danger"
-                            onClick={() => handleDelete(cat)}
-                          >
-                            <Trash2 className="size-3.5 mr-1" />
-                            Xóa
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
 
-      {/* Create / Edit Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-xl border border-border bg-background p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="text-heading-sm font-bold text-text">
-                {editingCat ? "Chỉnh sửa danh mục" : "Tạo danh mục mới"}
-              </h3>
-              <Button variant="ghost" size="sm" onClick={() => setIsModalOpen(false)}>
-                <X className="size-5" />
-              </Button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-body-sm font-medium text-text mb-1">
-                  Tên danh mục <span className="text-danger">*</span>
-                </label>
-                <Input
-                  type="text"
-                  placeholder="VD: Ngữ pháp tiếng Anh"
-                  value={name}
-                  onChange={(e) => handleNameChange(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-body-sm font-medium text-text mb-1">
-                  Slug (URL-friendly)
-                </label>
-                <Input
-                  type="text"
-                  placeholder="VD: ngu-phap-tieng-anh"
-                  value={slug}
-                  onChange={(e) => setSlug(e.target.value)}
-                />
-              </div>
-
-              <div>
-                <label className="block text-body-sm font-medium text-text mb-1">
-                  Thứ tự hiển thị
-                </label>
-                <Input
-                  type="number"
-                  value={sortOrder}
-                  onChange={(e) => setSortOrder(Number(e.target.value))}
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2 border-t border-border">
-                <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
-                  Hủy
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={createMutation.isPending || updateMutation.isPending}
-                >
-                  {(createMutation.isPending || updateMutation.isPending) && (
-                    <Loader2 className="size-4 animate-spin mr-1.5" />
-                  )}
-                  {editingCat ? "Cập nhật" : "Tạo mới"}
-                </Button>
-              </div>
-            </form>
+          <div className="space-y-1.5">
+            <Label htmlFor="cat-slug">Slug (dùng trong đường dẫn)</Label>
+            <Input
+              id="cat-slug"
+              type="text"
+              placeholder="VD: ngu-phap-tieng-anh"
+              value={slug}
+              onChange={(e) => setSlug(e.target.value)}
+            />
           </div>
-        </div>
-      )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cat-order">Thứ tự hiển thị</Label>
+            <Input
+              id="cat-order"
+              type="number"
+              value={sortOrder}
+              onChange={(e) => setSortOrder(Number(e.target.value))}
+            />
+          </div>
+        </form>
+      </Dialog>
+
+      {/* Delete confirm (replaces the browser confirm()) */}
+      <Dialog
+        open={deletingCat !== null}
+        onClose={() => setDeletingCat(null)}
+        dismissible={!deleteMutation.isPending}
+        title="Xóa danh mục?"
+        description={
+          <>
+            Danh mục <span className="font-bold text-text">{deletingCat?.name}</span> sẽ bị xóa vĩnh
+            viễn. Không thể xóa nếu danh mục vẫn còn bài học.
+          </>
+        }
+        icon={
+          <DialogIcon tone="danger">
+            <Trash2 aria-hidden />
+          </DialogIcon>
+        }
+        footer={
+          <>
+            <Button
+              variant="outline"
+              disabled={deleteMutation.isPending}
+              onClick={() => setDeletingCat(null)}
+            >
+              Hủy
+            </Button>
+            <Button variant="destructive" loading={deleteMutation.isPending} onClick={handleDelete}>
+              Xóa danh mục
+            </Button>
+          </>
+        }
+      />
     </div>
   );
 }

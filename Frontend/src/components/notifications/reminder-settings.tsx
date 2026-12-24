@@ -1,10 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle } from "lucide-react";
+import { AlarmClock, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Spinner } from "@/components/ui/spinner";
 import { useNotificationSettings, useUpdateNotificationSettings } from "@/hooks/use-notifications";
 import { useToast } from "@/hooks/use-toast";
@@ -79,34 +81,39 @@ export function ReminderSettings() {
   }
 
   return (
-    <Card>
+    <Card className="rounded-xl">
       <CardHeader>
-        <CardTitle>Nhắc học hằng ngày</CardTitle>
+        <div className="mb-2 flex size-12 -rotate-6 items-center justify-center rounded-md bg-secondary text-secondary-foreground clay-fill">
+          <AlarmClock className="size-6" strokeWidth={2.25} aria-hidden />
+        </div>
+        <CardTitle className="text-h2">Nhắc học hằng ngày</CardTitle>
         <CardDescription>
           Nếu hôm đó bạn chưa học bài nào, hệ thống sẽ nhắc bạn vào giờ bạn chọn — qua thông báo và
           email.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-5">
         <div className="flex items-center justify-between gap-4">
-          <Label htmlFor="reminder-enabled">Bật nhắc học</Label>
-          <input
+          <Label htmlFor="reminder-enabled" className="text-body">
+            Bật nhắc học
+          </Label>
+          <Switch
             id="reminder-enabled"
-            type="checkbox"
-            className="size-5 accent-[var(--color-primary)]"
             checked={enabled}
             disabled={update.isPending}
-            onChange={(e) =>
-              void save({ enable_daily_reminder: e.target.checked, reminder_hour: hour })
+            onCheckedChange={(next) =>
+              void save({ enable_daily_reminder: next, reminder_hour: hour })
             }
           />
         </div>
 
         <div className="flex items-center justify-between gap-4">
-          <Label htmlFor="reminder-hour">Giờ nhắc</Label>
-          <select
+          <Label htmlFor="reminder-hour" className="text-body">
+            Giờ nhắc
+          </Label>
+          <Select
             id="reminder-hour"
-            className="h-10 rounded-md border border-border bg-background px-3 text-sm text-text disabled:opacity-50"
+            wrapperClassName="w-32"
             value={hour}
             // Turning reminders off leaves the hour visible but inert —
             // clearer than hiding it, and the value is still there when the
@@ -121,7 +128,7 @@ export function ReminderSettings() {
                 {String(h).padStart(2, "0")}:00
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         {update.isPending && (
@@ -130,7 +137,7 @@ export function ReminderSettings() {
           </p>
         )}
 
-        <p className="text-xs text-text-muted">
+        <p className="rounded-md bg-surface-2 px-4 py-3 text-body-sm text-text-muted">
           Cài đặt này chỉ áp dụng cho nhắc học. Thông báo thanh toán, hết hạn VIP và tài khoản luôn
           được gửi.
         </p>
