@@ -1,6 +1,6 @@
 import * as React from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text } from "react-native";
-import { Banner, Button, Field, styles as ui } from "@/components/ui";
+import { Banner, Button, Field, Page, styles as ui } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
@@ -35,24 +35,38 @@ export default function RegisterScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
-        <Text style={ui.h1}>Tạo tài khoản</Text>
-        <Text style={ui.muted}>Học tiếng Anh mỗi ngày, theo dõi tiến độ của bạn.</Text>
-        {formError ? <Banner tone="error" text={formError} /> : null}
-        <Field label="Họ và tên" value={form.full_name} onChangeText={set("full_name")} error={errors.full_name} />
-        <Field
-          label="Email"
-          value={form.email}
-          onChangeText={set("email")}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          error={errors.email}
-        />
-        <Field label="Mật khẩu" value={form.password} onChangeText={set("password")} secureTextEntry error={errors.password} />
-        <Field label="Nhập lại mật khẩu" value={form.confirm} onChangeText={set("confirm")} secureTextEntry error={errors.confirm} />
-        <Button title="Đăng ký" onPress={submit} loading={busy} />
-      </ScrollView>
-    </KeyboardAvoidingView>
+    <Page>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
+          <Text style={ui.h1}>Tạo tài khoản</Text>
+          <Text style={ui.muted}>Học tiếng Anh mỗi ngày, theo dõi tiến độ của bạn.</Text>
+          {formError ? <Banner tone="error" text={formError} /> : null}
+          <Field label="Họ và tên" value={form.full_name} onChangeText={set("full_name")} error={errors.full_name} />
+          <Field
+            label="Email"
+            value={form.email}
+            onChangeText={set("email")}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            error={errors.email}
+          />
+          <Field
+            label="Mật khẩu"
+            value={form.password}
+            onChangeText={set("password")}
+            secureTextEntry
+            error={errors.password}
+          />
+          <Field
+            label="Nhập lại mật khẩu"
+            value={form.confirm}
+            onChangeText={set("confirm")}
+            secureTextEntry
+            error={errors.confirm}
+          />
+          <Button title="Đăng ký" onPress={submit} loading={busy} />
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Page>
   );
 }

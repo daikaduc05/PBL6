@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/baloo-2": "^0.4.2",
+    "@expo-google-fonts/nunito": "^0.4.2",
     "@expo/ui": "~58.1.1",
     "@expo/vector-icons": "^15.0.2",
     "@tanstack/react-query": "^5.108.7",

@@ -1,47 +1,95 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Tabs } from "expo-router";
-import type { ColorValue } from "react-native";
+import { Tabs, router } from "expo-router";
+import { Pressable, Text, View, type ColorValue } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/lib/auth";
 import { useUnreadCount } from "@/lib/queries";
-import { colors } from "@/lib/theme";
+import { colors, fonts, shellHeader } from "@/lib/theme";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-function TabIcon({ name, color, size }: { name: IconName; color: ColorValue; size: number }) {
-  return <Ionicons name={name} size={size} color={typeof color === "string" ? color : colors.textMuted} />;
+function icon(active: IconName, idle: IconName) {
+  return function TabBarIcon({ color, size, focused }: { color: ColorValue; size: number; focused: boolean }) {
+    return (
+      <Ionicons
+        name={focused ? active : idle}
+        size={size}
+        color={typeof color === "string" ? color : colors.textMuted}
+      />
+    );
+  };
 }
 
-function icon(name: IconName) {
-  return function TabBarIcon({ color, size }: { color: ColorValue; size: number }) {
-    return <TabIcon name={name} color={color} size={size} />;
-  };
+/** The web header's bell: unread count on a sunshine-yellow dot. */
+function Bell({ unread }: { unread: number }) {
+  return (
+    <Pressable
+      onPress={() => router.push("/notifications")}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={unread ? `Thông báo, ${unread} chưa đọc` : "Thông báo"}
+      style={{ marginRight: 16, width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
+    >
+      <Ionicons name="notifications" size={24} color={colors.primaryForeground} />
+      {unread ? (
+        <View
+          style={{
+            position: "absolute",
+            top: 2,
+            right: 0,
+            minWidth: 20,
+            height: 20,
+            paddingHorizontal: 4,
+            borderRadius: 10,
+            backgroundColor: colors.secondary,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Text style={{ fontFamily: fonts.bodyHeavy, fontSize: 11, color: colors.secondaryForeground }}>
+            {unread > 99 ? "99+" : unread}
+          </Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
 }
 
 export default function TabsLayout() {
   const { status } = useAuth();
   const { data: unread } = useUnreadCount(status === "signedIn");
+  const insets = useSafeAreaInsets();
 
   return (
     <Tabs
       screenOptions={{
+        ...shellHeader,
+        headerRight: () => <Bell unread={unread ?? 0} />,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
-        headerTitleStyle: { color: colors.text },
-        sceneStyle: { backgroundColor: colors.surface },
+        tabBarLabelStyle: { fontFamily: fonts.bodyBold, fontSize: 12 },
+        // Leave room for the Android gesture bar / iOS home indicator.
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          height: 64 + insets.bottom,
+          paddingTop: 6,
+          paddingBottom: insets.bottom,
+        },
+        sceneStyle: { backgroundColor: colors.background },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "Bài học", tabBarIcon: icon("book-outline") }} />
-      <Tabs.Screen name="favorites" options={{ title: "Yêu thích", tabBarIcon: icon("heart-outline") }} />
-      <Tabs.Screen name="history" options={{ title: "Lịch sử", tabBarIcon: icon("time-outline") }} />
+      <Tabs.Screen name="courses" options={{ title: "Khóa học", tabBarIcon: icon("school", "school-outline") }} />
+      <Tabs.Screen name="index" options={{ title: "Bài học", tabBarIcon: icon("book", "book-outline") }} />
       <Tabs.Screen
-        name="notifications"
-        options={{
-          title: "Thông báo",
-          tabBarIcon: icon("notifications-outline"),
-          tabBarBadge: unread ? (unread > 99 ? "99+" : unread) : undefined,
-        }}
+        name="favorites"
+        options={{ title: "Yêu thích", tabBarIcon: icon("bookmark", "bookmark-outline") }}
       />
-      <Tabs.Screen name="profile" options={{ title: "Tài khoản", tabBarIcon: icon("person-circle-outline") }} />
+      <Tabs.Screen
+        name="history"
+        options={{ title: "Tiến độ", tabBarIcon: icon("stats-chart", "stats-chart-outline") }}
+      />
+      <Tabs.Screen name="profile" options={{ title: "Hồ sơ", tabBarIcon: icon("person", "person-outline") }} />
     </Tabs>
   );
 }
