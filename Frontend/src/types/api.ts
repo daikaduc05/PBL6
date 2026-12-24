@@ -54,6 +54,14 @@ export const PLAN: Plan = {
   duration_days: 30,
 };
 
+/** What VIP adds on top of a free account (shown on checkout and landing). */
+export const VIP_PERKS = [
+  "Không giới hạn bài học VIP",
+  "Không quảng cáo",
+  "Hỗ trợ ưu tiên",
+  "Huy hiệu VIP trên hồ sơ",
+];
+
 export interface CheckoutResponse {
   transaction_id: string;
   status: "PENDING" | "SUCCESS" | "FAILED";

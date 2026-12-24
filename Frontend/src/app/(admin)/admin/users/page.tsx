@@ -8,10 +8,10 @@ import {
   Unlock,
   Crown,
   Plus,
-  Loader2,
-  X,
   Mail,
+  Search,
   ShieldAlert,
+  UserPlus,
 } from "lucide-react";
 import {
   useAdminStudents,
@@ -20,12 +20,64 @@ import {
   useUpdateUserVip,
   useCreateEditor,
 } from "@/hooks/use-admin-users";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { Badge, VipBadge } from "@/components/ui/badge";
+import { Dialog, DialogIcon } from "@/components/ui/dialog";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState, Skeleton } from "@/components/ui/state";
 import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 import type { UserProfile } from "@/types/api";
+
+const TH =
+  "sticky top-0 whitespace-nowrap bg-surface-2 px-4 py-3 text-left font-display text-[15px] font-bold text-text-muted";
+
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/);
+  const last = parts[parts.length - 1] ?? "";
+  const first = parts.length > 1 ? (parts[0] ?? "") : "";
+  return ((first[0] ?? "") + (last[0] ?? "")).toUpperCase() || "?";
+}
+
+function PersonCell({ user, tone }: { user: UserProfile; tone: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span
+        aria-hidden
+        className={cn(
+          "flex size-10 shrink-0 items-center justify-center rounded-full font-display text-[15px] font-extrabold clay-fill",
+          tone,
+        )}
+      >
+        {initials(user.full_name)}
+      </span>
+      <div className="min-w-0">
+        <div className="font-display text-[17px] font-bold leading-snug text-text">
+          {user.full_name}
+        </div>
+        <div className="flex items-center gap-1 text-body-sm text-text-muted">
+          <Mail className="size-3.5 shrink-0" aria-hidden />
+          <span className="truncate">{user.email}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TableSkeleton() {
+  return (
+    <Card className="space-y-3 p-5">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <Skeleton key={i} className="h-14 w-full" />
+      ))}
+    </Card>
+  );
+}
 
 export default function AdminUsersPage() {
   const [activeTab, setActiveTab] = useState<"students" | "editors">("students");
@@ -43,7 +95,7 @@ export default function AdminUsersPage() {
   const createEditorMutation = useCreateEditor();
   const { success, error } = useToast();
 
-  // Modals
+  // Dialogs
   const [statusModalUser, setStatusModalUser] = useState<UserProfile | null>(null);
   const [lockReason, setLockReason] = useState("");
 
@@ -55,6 +107,7 @@ export default function AdminUsersPage() {
   const [editorPassword, setEditorPassword] = useState("");
 
   const students = studentsData?.items || [];
+  const hasFilters = search !== "" || statusFilter !== "all";
 
   async function handleToggleStatus() {
     if (!statusModalUser) return;
@@ -115,148 +168,179 @@ export default function AdminUsersPage() {
         email: editorEmail.trim(),
         password: editorPassword || "Editor@123456",
       });
-      success("Đã tạo tài khoản Biên tập viên (Editor) mới thành công!");
+      success("Đã tạo tài khoản biên tập viên mới thành công!");
       setIsEditorModalOpen(false);
       setEditorName("");
       setEditorEmail("");
       setEditorPassword("");
     } catch {
-      error("Có lỗi xảy ra khi tạo tài khoản Editor.");
+      error("Có lỗi xảy ra khi tạo tài khoản biên tập viên.");
     }
   }
 
+  const tabs = [
+    { id: "students" as const, label: "Học viên", count: students.length, icon: UserCheck },
+    { id: "editors" as const, label: "Biên tập viên", count: editors.length, icon: ShieldAlert },
+  ];
+
+  const isLockAction = statusModalUser?.status !== "LOCKED";
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-display-sm font-bold text-text flex items-center gap-2">
-            <Users className="size-6 text-primary" />
-            Quản trị người dùng
-          </h1>
-          <p className="text-body-sm text-text-muted mt-1">
-            Quản lý tài khoản học viên, điều chỉnh trạng thái và cấp quyền cho đội ngũ biên tập.
-          </p>
-        </div>
-        {activeTab === "editors" && (
-          <Button variant="primary" onClick={() => setIsEditorModalOpen(true)}>
-            <Plus className="size-4 mr-1.5" />
-            Tạo Editor mới
-          </Button>
-        )}
+      <PageHeader
+        title="Quản trị người dùng"
+        description="Quản lý tài khoản học viên, trạng thái, gói VIP và đội ngũ biên tập."
+        actions={
+          activeTab === "editors" && (
+            <Button onClick={() => setIsEditorModalOpen(true)}>
+              <Plus className="size-5" strokeWidth={2.5} aria-hidden />
+              Tạo biên tập viên
+            </Button>
+          )
+        }
+      />
+
+      {/* Tabs: a clay segmented control */}
+      <div
+        role="tablist"
+        aria-label="Loại người dùng"
+        className="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg bg-surface-2 p-1.5"
+      >
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          const active = activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              role="tab"
+              type="button"
+              aria-selected={active}
+              onClick={() => setActiveTab(t.id)}
+              className={cn(
+                "clay-press flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-4 font-display text-[17px] font-bold",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                active ? "bg-surface text-primary shadow-sm" : "text-text-muted hover:text-text",
+              )}
+            >
+              <Icon className="size-5" aria-hidden />
+              {t.label}
+              <span
+                className={cn(
+                  "tabular rounded-full px-2 py-0.5 text-caption",
+                  active ? "bg-primary text-primary-foreground" : "bg-surface text-text-muted",
+                )}
+              >
+                {t.count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Tabs */}
-      <div className="flex border-b border-border">
-        <button
-          onClick={() => setActiveTab("students")}
-          className={`flex items-center gap-2 px-5 py-3 text-body-sm font-semibold transition-colors border-b-2 ${
-            activeTab === "students"
-              ? "border-primary text-primary"
-              : "border-transparent text-text-muted hover:text-text"
-          }`}
-        >
-          <UserCheck className="size-4" />
-          Học viên ({students.length})
-        </button>
-        <button
-          onClick={() => setActiveTab("editors")}
-          className={`flex items-center gap-2 px-5 py-3 text-body-sm font-semibold transition-colors border-b-2 ${
-            activeTab === "editors"
-              ? "border-primary text-primary"
-              : "border-transparent text-text-muted hover:text-text"
-          }`}
-        >
-          <ShieldAlert className="size-4" />
-          Biên tập viên (Editor) ({editors.length})
-        </button>
-      </div>
-
-      {/* Students Tab Content */}
       {activeTab === "students" && (
-        <Card>
-          <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <CardTitle className="text-heading-sm">Danh sách học viên</CardTitle>
-            <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-              <div className="w-full sm:w-64">
-                <Input
-                  type="text"
-                  placeholder="Tìm theo tên hoặc email..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
-              <div>
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="w-full rounded-md border border-border bg-surface-1 px-3 py-2 text-body-sm text-text focus:border-primary focus:outline-none"
-                >
-                  <option value="all">Tất cả trạng thái</option>
-                  <option value="ACTIVE">Hoạt động</option>
-                  <option value="LOCKED">Đã khóa</option>
-                </select>
-              </div>
+        <div role="tabpanel" className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:max-w-2xl">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-text-muted"
+                aria-hidden
+              />
+              <Input
+                type="search"
+                aria-label="Tìm học viên"
+                placeholder="Tìm theo tên hoặc email..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-12"
+              />
             </div>
-          </CardHeader>
-          <CardContent>
-            {isLoadingStudents ? (
-              <div className="flex flex-col items-center justify-center py-12 text-text-muted">
-                <Loader2 className="size-8 animate-spin mb-3 text-primary" />
-                <p>Đang tải danh sách học viên...</p>
-              </div>
-            ) : students.length === 0 ? (
-              <div className="py-12 text-center text-text-muted">
-                <p>Không tìm thấy học viên nào phù hợp.</p>
-              </div>
-            ) : (
+            <Select
+              aria-label="Lọc theo trạng thái"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="all">Tất cả trạng thái</option>
+              <option value="ACTIVE">Hoạt động</option>
+              <option value="LOCKED">Đã khóa</option>
+            </Select>
+          </div>
+
+          {isLoadingStudents ? (
+            <TableSkeleton />
+          ) : students.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="Không tìm thấy học viên"
+              description={
+                hasFilters ? "Thử từ khóa hoặc trạng thái khác." : "Chưa có học viên nào đăng ký."
+              }
+              action={
+                hasFilters && (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setSearch("");
+                      setStatusFilter("all");
+                    }}
+                  >
+                    Đặt lại bộ lọc
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            <Card className="overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-body-sm">
-                  <thead className="border-b border-border bg-surface-2/50 text-caption font-semibold text-text-muted uppercase">
+                <table className="w-full min-w-[820px] text-body-sm">
+                  <thead>
                     <tr>
-                      <th className="px-4 py-3">Học viên</th>
-                      <th className="px-4 py-3">Gói</th>
-                      <th className="px-4 py-3">Trạng thái</th>
-                      <th className="px-4 py-3">Ngày tham gia</th>
-                      <th className="px-4 py-3 text-right">Thao tác</th>
+                      <th className={TH}>Học viên</th>
+                      <th className={TH}>Gói</th>
+                      <th className={TH}>Trạng thái</th>
+                      <th className={TH}>Ngày tham gia</th>
+                      <th className={`${TH} text-right`}>Thao tác</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody>
                     {students.map((student) => {
                       const isLocked = student.status === "LOCKED";
                       return (
-                        <tr key={student.id} className="hover:bg-surface-2/30 transition-colors">
+                        <tr
+                          key={student.id}
+                          className="border-t-2 border-surface-2 transition-colors hover:bg-primary/5"
+                        >
                           <td className="px-4 py-3">
-                            <div className="font-medium text-text">{student.full_name}</div>
-                            <div className="flex items-center gap-1 text-caption text-text-muted">
-                              <Mail className="size-3" />
-                              {student.email}
-                            </div>
+                            <PersonCell
+                              user={student}
+                              tone={
+                                student.is_vip
+                                  ? "bg-secondary text-secondary-foreground"
+                                  : "bg-primary text-primary-foreground"
+                              }
+                            />
                           </td>
                           <td className="px-4 py-3">
                             {student.is_vip ? (
                               <VipBadge />
                             ) : (
-                              <span className="text-caption text-text-muted font-medium">
-                                Thường
-                              </span>
+                              <Badge variant="neutral">Thường</Badge>
                             )}
                           </td>
                           <td className="px-4 py-3">
                             {isLocked ? (
-                              <Badge variant="danger" className="gap-1">
-                                <Lock className="size-3" /> Đã khóa
+                              <Badge variant="danger">
+                                <Lock className="size-3.5" aria-hidden /> Đã khóa
                               </Badge>
                             ) : (
-                              <Badge variant="success" className="gap-1">
-                                <UserCheck className="size-3" /> Hoạt động
+                              <Badge variant="success">
+                                <UserCheck className="size-3.5" aria-hidden /> Hoạt động
                               </Badge>
                             )}
                           </td>
-                          <td className="px-4 py-3 text-text-muted">
+                          <td className="tabular px-4 py-3 text-text-muted">
                             {new Date(student.created_at).toLocaleDateString("vi-VN")}
                           </td>
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-4 py-3">
                             <div className="flex items-center justify-end gap-2">
                               <Button
                                 variant="outline"
@@ -264,7 +348,7 @@ export default function AdminUsersPage() {
                                 className={student.is_vip ? "text-warning" : "text-primary"}
                                 onClick={() => setVipModalUser(student)}
                               >
-                                <Crown className="size-3.5 mr-1" />
+                                <Crown className="size-4" aria-hidden />
                                 {student.is_vip ? "Hủy VIP" : "Cấp VIP"}
                               </Button>
                               <Button
@@ -272,18 +356,18 @@ export default function AdminUsersPage() {
                                 size="sm"
                                 className={
                                   isLocked
-                                    ? "text-success hover:bg-success/10"
-                                    : "text-danger hover:bg-danger/10"
+                                    ? "text-success hover:bg-success/10 hover:text-success"
+                                    : "text-danger hover:bg-danger/10 hover:text-danger"
                                 }
                                 onClick={() => setStatusModalUser(student)}
                               >
                                 {isLocked ? (
                                   <>
-                                    <Unlock className="size-3.5 mr-1" /> Mở khóa
+                                    <Unlock className="size-4" aria-hidden /> Mở khóa
                                   </>
                                 ) : (
                                   <>
-                                    <Lock className="size-3.5 mr-1" /> Khóa
+                                    <Lock className="size-4" aria-hidden /> Khóa
                                   </>
                                 )}
                               </Button>
@@ -295,57 +379,57 @@ export default function AdminUsersPage() {
                   </tbody>
                 </table>
               </div>
-            )}
-          </CardContent>
-        </Card>
+            </Card>
+          )}
+        </div>
       )}
 
-      {/* Editors Tab Content */}
       {activeTab === "editors" && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-heading-sm">
-              Đội ngũ biên tập viên (Editor) ({editors.length})
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {isLoadingEditors ? (
-              <div className="flex flex-col items-center justify-center py-12 text-text-muted">
-                <Loader2 className="size-8 animate-spin mb-3 text-primary" />
-                <p>Đang tải danh sách biên tập viên...</p>
-              </div>
-            ) : editors.length === 0 ? (
-              <div className="py-12 text-center text-text-muted">
-                <p>Chưa có biên tập viên nào. Bấm &quot;Tạo Editor mới&quot; để thêm.</p>
-              </div>
-            ) : (
+        <div role="tabpanel">
+          {isLoadingEditors ? (
+            <TableSkeleton />
+          ) : editors.length === 0 ? (
+            <EmptyState
+              icon={ShieldAlert}
+              title="Chưa có biên tập viên"
+              description="Tạo tài khoản đầu tiên để đội ngũ có thể soạn bài học."
+              action={
+                <Button onClick={() => setIsEditorModalOpen(true)}>
+                  <Plus className="size-5" aria-hidden />
+                  Tạo biên tập viên
+                </Button>
+              }
+            />
+          ) : (
+            <Card className="overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-body-sm">
-                  <thead className="border-b border-border bg-surface-2/50 text-caption font-semibold text-text-muted uppercase">
+                <table className="w-full min-w-[640px] text-body-sm">
+                  <thead>
                     <tr>
-                      <th className="px-4 py-3">Biên tập viên</th>
-                      <th className="px-4 py-3">Vai trò</th>
-                      <th className="px-4 py-3">Trạng thái</th>
-                      <th className="px-4 py-3">Ngày tạo</th>
+                      <th className={TH}>Biên tập viên</th>
+                      <th className={TH}>Vai trò</th>
+                      <th className={TH}>Trạng thái</th>
+                      <th className={TH}>Ngày tạo</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody>
                     {editors.map((editor) => (
-                      <tr key={editor.id} className="hover:bg-surface-2/30 transition-colors">
+                      <tr
+                        key={editor.id}
+                        className="border-t-2 border-surface-2 transition-colors hover:bg-primary/5"
+                      >
                         <td className="px-4 py-3">
-                          <div className="font-medium text-text">{editor.full_name}</div>
-                          <div className="flex items-center gap-1 text-caption text-text-muted">
-                            <Mail className="size-3" />
-                            {editor.email}
-                          </div>
+                          <PersonCell user={editor} tone="bg-clay-sky text-text" />
                         </td>
                         <td className="px-4 py-3">
-                          <Badge variant="info">EDITOR</Badge>
+                          <Badge variant="info">Biên tập viên</Badge>
                         </td>
                         <td className="px-4 py-3">
-                          <Badge variant="success">Hoạt động</Badge>
+                          <Badge variant="success">
+                            <UserCheck className="size-3.5" aria-hidden /> Hoạt động
+                          </Badge>
                         </td>
-                        <td className="px-4 py-3 text-text-muted">
+                        <td className="tabular px-4 py-3 text-text-muted">
                           {new Date(editor.created_at).toLocaleDateString("vi-VN")}
                         </td>
                       </tr>
@@ -353,174 +437,184 @@ export default function AdminUsersPage() {
                   </tbody>
                 </table>
               </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Lock/Unlock Modal */}
-      {statusModalUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-xl border border-border bg-background p-6 shadow-xl space-y-4">
-            <div className="flex items-start justify-between">
-              <div>
-                <h3 className="text-heading-sm font-bold text-text">
-                  {statusModalUser.status === "LOCKED"
-                    ? "Xác nhận mở khóa tài khoản"
-                    : "Xác nhận khóa tài khoản"}
-                </h3>
-                <p className="text-body-sm text-text-muted mt-1">
-                  Người dùng: <span className="font-semibold">{statusModalUser.full_name}</span> (
-                  {statusModalUser.email})
-                </p>
-              </div>
-              <Button variant="ghost" size="sm" onClick={() => setStatusModalUser(null)}>
-                <X className="size-4" />
-              </Button>
-            </div>
-
-            {statusModalUser.status !== "LOCKED" && (
-              <div>
-                <label className="block text-body-sm font-medium text-text mb-1">
-                  Lý do khóa tài khoản (tùy chọn)
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="VD: Vi phạm quy chuẩn bình luận..."
-                  value={lockReason}
-                  onChange={(e) => setLockReason(e.target.value)}
-                  className="w-full rounded-md border border-border bg-surface-1 p-2.5 text-body-sm text-text focus:border-primary focus:outline-none"
-                />
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="outline" onClick={() => setStatusModalUser(null)}>
-                Hủy
-              </Button>
-              <Button
-                variant={statusModalUser.status === "LOCKED" ? "primary" : "destructive"}
-                onClick={handleToggleStatus}
-                disabled={updateStatusMutation.isPending}
-              >
-                {updateStatusMutation.isPending && (
-                  <Loader2 className="size-4 animate-spin mr-1.5" />
-                )}
-                {statusModalUser.status === "LOCKED" ? "Mở khóa ngay" : "Khóa tài khoản"}
-              </Button>
-            </div>
-          </div>
+            </Card>
+          )}
         </div>
       )}
 
-      {/* VIP Modal */}
-      {vipModalUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-xl border border-border bg-background p-6 shadow-xl space-y-4">
-            <div className="flex items-start justify-between">
-              <div>
-                <h3 className="text-heading-sm font-bold text-text">
-                  {vipModalUser.is_vip ? "Thu hồi quyền VIP" : "Cấp quyền VIP thủ công"}
-                </h3>
-                <p className="text-body-sm text-text-muted mt-1">
-                  Người dùng: <span className="font-semibold">{vipModalUser.full_name}</span>
-                </p>
-              </div>
-              <Button variant="ghost" size="sm" onClick={() => setVipModalUser(null)}>
-                <X className="size-4" />
-              </Button>
-            </div>
+      {/* Lock / unlock */}
+      <Dialog
+        open={statusModalUser !== null}
+        onClose={() => setStatusModalUser(null)}
+        dismissible={!updateStatusMutation.isPending}
+        title={isLockAction ? "Khóa tài khoản?" : "Mở khóa tài khoản?"}
+        description={
+          statusModalUser && (
+            <>
+              <span className="font-bold text-text">{statusModalUser.full_name}</span> (
+              {statusModalUser.email})
+              {isLockAction
+                ? " sẽ không thể đăng nhập cho tới khi được mở khóa."
+                : " sẽ đăng nhập và học lại bình thường."}
+            </>
+          )
+        }
+        icon={
+          isLockAction ? (
+            <DialogIcon tone="danger">
+              <Lock aria-hidden />
+            </DialogIcon>
+          ) : (
+            <DialogIcon tone="success">
+              <Unlock aria-hidden />
+            </DialogIcon>
+          )
+        }
+        footer={
+          <>
+            <Button
+              variant="outline"
+              disabled={updateStatusMutation.isPending}
+              onClick={() => setStatusModalUser(null)}
+            >
+              Hủy
+            </Button>
+            <Button
+              variant={isLockAction ? "destructive" : "success"}
+              loading={updateStatusMutation.isPending}
+              onClick={handleToggleStatus}
+            >
+              {isLockAction ? "Khóa tài khoản" : "Mở khóa ngay"}
+            </Button>
+          </>
+        }
+      >
+        {isLockAction && (
+          <div className="space-y-1.5">
+            <Label htmlFor="lock-reason">Lý do khóa tài khoản (tùy chọn)</Label>
+            <Textarea
+              id="lock-reason"
+              data-autofocus
+              rows={2}
+              placeholder="VD: Vi phạm quy chuẩn bình luận..."
+              value={lockReason}
+              onChange={(e) => setLockReason(e.target.value)}
+            />
+          </div>
+        )}
+      </Dialog>
 
-            <p className="text-body-sm text-text-muted">
+      {/* VIP */}
+      <Dialog
+        open={vipModalUser !== null}
+        onClose={() => setVipModalUser(null)}
+        dismissible={!updateVipMutation.isPending}
+        title={vipModalUser?.is_vip ? "Thu hồi quyền VIP?" : "Cấp VIP thủ công"}
+        description={
+          vipModalUser && (
+            <>
+              <span className="font-bold text-text">{vipModalUser.full_name}</span>
               {vipModalUser.is_vip
-                ? "Tài khoản này sẽ trở về trạng thái học viên thường và không thể truy cập các bài học VIP."
-                : "Học viên sẽ được cấp 30 ngày quyền truy cập toàn bộ bài học và tính năng VIP mà không cần nạp tiền."}
-            </p>
+                ? " sẽ trở về học viên thường và không thể mở các bài học VIP."
+                : " được dùng toàn bộ bài học VIP trong 30 ngày mà không cần thanh toán."}
+            </>
+          )
+        }
+        icon={
+          <DialogIcon tone={vipModalUser?.is_vip ? "danger" : "warning"}>
+            <Crown aria-hidden />
+          </DialogIcon>
+        }
+        footer={
+          <>
+            <Button
+              variant="outline"
+              disabled={updateVipMutation.isPending}
+              onClick={() => setVipModalUser(null)}
+            >
+              Hủy
+            </Button>
+            <Button
+              variant={vipModalUser?.is_vip ? "destructive" : "secondary"}
+              loading={updateVipMutation.isPending}
+              onClick={handleToggleVip}
+            >
+              {vipModalUser?.is_vip ? "Xác nhận thu hồi" : "Cấp VIP 30 ngày"}
+            </Button>
+          </>
+        }
+      />
 
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="outline" onClick={() => setVipModalUser(null)}>
-                Hủy
-              </Button>
-              <Button
-                variant={vipModalUser.is_vip ? "destructive" : "primary"}
-                onClick={handleToggleVip}
-                disabled={updateVipMutation.isPending}
-              >
-                {updateVipMutation.isPending && <Loader2 className="size-4 animate-spin mr-1.5" />}
-                {vipModalUser.is_vip ? "Xác nhận thu hồi" : "Xác nhận cấp VIP (30 ngày)"}
-              </Button>
-            </div>
+      {/* Create editor */}
+      <Dialog
+        open={isEditorModalOpen}
+        onClose={() => setIsEditorModalOpen(false)}
+        dismissible={!createEditorMutation.isPending}
+        title="Thêm biên tập viên"
+        description="Biên tập viên có thể soạn bài học và gửi chúng vào hàng đợi kiểm duyệt."
+        icon={
+          <DialogIcon tone="primary">
+            <UserPlus aria-hidden />
+          </DialogIcon>
+        }
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={createEditorMutation.isPending}
+              onClick={() => setIsEditorModalOpen(false)}
+            >
+              Hủy
+            </Button>
+            <Button type="submit" form="editor-form" loading={createEditorMutation.isPending}>
+              Tạo tài khoản
+            </Button>
+          </>
+        }
+      >
+        <form id="editor-form" onSubmit={handleCreateEditor} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="editor-name">
+              Họ và tên <span className="text-danger">*</span>
+            </Label>
+            <Input
+              id="editor-name"
+              data-autofocus
+              type="text"
+              placeholder="VD: Nguyễn Văn Biên Tập"
+              value={editorName}
+              onChange={(e) => setEditorName(e.target.value)}
+              required
+            />
           </div>
-        </div>
-      )}
 
-      {/* Create Editor Modal */}
-      {isEditorModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-xl border border-border bg-background p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="text-heading-sm font-bold text-text">
-                Thêm Biên tập viên mới (Editor)
-              </h3>
-              <Button variant="ghost" size="sm" onClick={() => setIsEditorModalOpen(false)}>
-                <X className="size-5" />
-              </Button>
-            </div>
-
-            <form onSubmit={handleCreateEditor} className="space-y-4">
-              <div>
-                <label className="block text-body-sm font-medium text-text mb-1">
-                  Họ và tên <span className="text-danger">*</span>
-                </label>
-                <Input
-                  type="text"
-                  placeholder="VD: Nguyễn Văn Biên Tập"
-                  value={editorName}
-                  onChange={(e) => setEditorName(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-body-sm font-medium text-text mb-1">
-                  Email đăng nhập <span className="text-danger">*</span>
-                </label>
-                <Input
-                  type="email"
-                  placeholder="VD: editor@domain.com"
-                  value={editorEmail}
-                  onChange={(e) => setEditorEmail(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-body-sm font-medium text-text mb-1">
-                  Mật khẩu ban đầu
-                </label>
-                <Input
-                  type="password"
-                  placeholder="Mặc định: Editor@123456"
-                  value={editorPassword}
-                  onChange={(e) => setEditorPassword(e.target.value)}
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2 border-t border-border">
-                <Button type="button" variant="outline" onClick={() => setIsEditorModalOpen(false)}>
-                  Hủy
-                </Button>
-                <Button type="submit" variant="primary" disabled={createEditorMutation.isPending}>
-                  {createEditorMutation.isPending && (
-                    <Loader2 className="size-4 animate-spin mr-1.5" />
-                  )}
-                  Tạo Editor
-                </Button>
-              </div>
-            </form>
+          <div className="space-y-1.5">
+            <Label htmlFor="editor-email">
+              Email đăng nhập <span className="text-danger">*</span>
+            </Label>
+            <Input
+              id="editor-email"
+              type="email"
+              placeholder="VD: editor@domain.com"
+              value={editorEmail}
+              onChange={(e) => setEditorEmail(e.target.value)}
+              required
+            />
           </div>
-        </div>
-      )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="editor-password">Mật khẩu ban đầu</Label>
+            <Input
+              id="editor-password"
+              type="password"
+              placeholder="Mặc định: Editor@123456"
+              value={editorPassword}
+              onChange={(e) => setEditorPassword(e.target.value)}
+            />
+          </div>
+        </form>
+      </Dialog>
     </div>
   );
 }

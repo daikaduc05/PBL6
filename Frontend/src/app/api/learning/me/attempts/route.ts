@@ -1,3 +1,4 @@
+import { locate } from "@/lib/courses";
 import { NextResponse } from "next/server";
 import {
   backendErrorResponse,
@@ -23,6 +24,16 @@ export async function GET() {
 
       const enriched = attempts.map((att) => {
         const lesson = lessonMap.get(att.lesson_id);
+        const position = !lesson ? locate(att.lesson_id) : undefined;
+        if (position) {
+          const { course, index } = position;
+          const title = course.lessons[index].title;
+          return {
+            ...att,
+            lesson_title: `${course.name} · Bài ${String(index + 1).padStart(2, "0")} · ${title}`,
+            level: course.level,
+          };
+        }
         return {
           ...att,
           lesson_title: lesson ? lesson.title : "Bài học",

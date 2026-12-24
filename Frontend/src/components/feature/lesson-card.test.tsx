@@ -32,7 +32,7 @@ describe("LessonCard", () => {
     renderWithClient(<LessonCard lesson={mockLesson} />);
     expect(screen.getByText("English Grammar: Present Simple")).toBeInTheDocument();
     expect(screen.getByText("Cơ bản")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Vào học bài/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "English Grammar: Present Simple" })).toHaveAttribute(
       "href",
       "/lessons/lesson-1",
     );

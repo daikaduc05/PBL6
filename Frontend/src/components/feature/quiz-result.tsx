@@ -1,18 +1,10 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
-import {
-  Award,
-  CheckCircle2,
-  XCircle,
-  RotateCcw,
-  BookOpen,
-  Trophy,
-  ArrowRight,
-} from "lucide-react";
+import { Check, X, RotateCcw, BookOpen, Trophy, Sprout, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { splitQuestion } from "@/lib/quiz-question";
 import { cn } from "@/lib/utils";
 import type { QuizStudentResponse, QuizSubmitResponse } from "@/types/quiz";
 
@@ -22,75 +14,134 @@ export interface QuizResultProps {
   onRetry: () => void;
 }
 
+/** Counts up to `to` once, on an ease-out curve. Reduced motion: no count. */
+function useCountUp(to: number, ms = 900) {
+  const [value, setValue] = React.useState(0);
+  React.useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setValue(to);
+      return;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / ms);
+      setValue(Math.round(to * (1 - Math.pow(1 - t, 3))));
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [to, ms]);
+  return value;
+}
+
+// Clay crumbs that burst out of the score when the quiz is passed.
+const CRUMBS = [
+  { x: -150, y: -90, c: "bg-secondary", s: "size-5 rounded-full" },
+  { x: 140, y: -110, c: "bg-clay-bubblegum", s: "size-6 rounded-md rotate-12" },
+  { x: -180, y: 30, c: "bg-clay-mint", s: "size-4 rounded-full" },
+  { x: 175, y: 20, c: "bg-clay-sky", s: "size-5 rounded-md -rotate-12" },
+  { x: -90, y: -140, c: "bg-clay-tangerine", s: "size-4 rounded-md" },
+  { x: 80, y: -150, c: "bg-secondary", s: "size-4 rounded-md rotate-45" },
+  { x: -120, y: 110, c: "bg-clay-sky", s: "size-3 rounded-full" },
+  { x: 120, y: 105, c: "bg-clay-mint", s: "size-5 rounded-md rotate-6" },
+];
+
 export function QuizResult({ quiz, result, onRetry }: QuizResultProps) {
   const isPassed = result.passed;
-  const percentage = Math.round((result.correct_answers_count / result.total_questions) * 100);
+  const shownScore = useCountUp(result.score);
 
-  // Map question result by question_id for quick review
   const resultMap = new Map(result.results.map((r) => [r.question_id, r]));
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-300">
-      {/* Score Summary Banner */}
-      <Card
+    <div className="space-y-10">
+      {/* Score piece */}
+      <section
+        aria-labelledby="score-title"
         className={cn(
-          "overflow-hidden border-2 p-6 sm:p-8 text-center shadow-md",
-          isPassed ? "border-success/40 bg-success/5" : "border-warning/40 bg-warning/5",
+          "animate-plop relative overflow-hidden rounded-xl p-6 text-center clay-fill sm:p-10",
+          isPassed ? "bg-clay-mint text-text" : "bg-secondary text-secondary-foreground",
         )}
       >
-        <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-surface shadow-sm">
-          {isPassed ? (
-            <Trophy className="size-8 text-success" aria-hidden />
-          ) : (
-            <Award className="size-8 text-warning" aria-hidden />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -left-10 -top-10 size-40 rounded-full bg-white/25"
+        />
+
+        <div className="relative mx-auto flex w-fit flex-col items-center">
+          {isPassed && (
+            <div aria-hidden className="pointer-events-none absolute left-1/2 top-12">
+              {CRUMBS.map((c, i) => (
+                <span
+                  key={i}
+                  className={cn("absolute clay-fill", c.c, c.s)}
+                  style={{
+                    animation: `crumb 900ms var(--ease-out-expo) ${150 + i * 30}ms both`,
+                    ["--x" as string]: `${c.x}px`,
+                    ["--y" as string]: `${c.y}px`,
+                  }}
+                />
+              ))}
+            </div>
           )}
+          <div className="animate-pop flex size-24 rotate-[-6deg] items-center justify-center rounded-xl bg-surface shadow-md [animation-delay:120ms]">
+            {isPassed ? (
+              <Trophy className="size-14 fill-secondary text-warning" strokeWidth={2} aria-hidden />
+            ) : (
+              <Sprout className="size-14 text-success" strokeWidth={2.25} aria-hidden />
+            )}
+          </div>
         </div>
 
-        <div className="mt-4 space-y-2">
-          <Badge variant={isPassed ? "success" : "warning"} className="text-body-sm px-3 py-1">
-            {isPassed ? "Đạt yêu cầu bài kiểm tra" : "Chưa đạt yêu cầu"}
-          </Badge>
-          <h2 className="text-h1 text-text">
-            Điểm số:{" "}
-            <span className={isPassed ? "text-success" : "text-warning"}>{result.score}</span> / 100
+        <div className="relative mt-6 space-y-2">
+          <h2 id="score-title" className="text-h2">
+            {isPassed ? "Xuất sắc, bạn đã đạt!" : "Chưa đạt, thử lại nhé!"}
           </h2>
-          <p className="text-body text-text-muted">
-            Bạn đã trả lời đúng{" "}
-            <span className="font-semibold text-text">
+          <p className="font-display text-[88px] font-extrabold leading-none tracking-[-0.03em]">
+            <span className="tabular">{shownScore}</span>
+            <span className="text-[40px] opacity-60">/100</span>
+          </p>
+          <p className="text-body-lg">
+            Đúng{" "}
+            <span className="tabular font-extrabold">
               {result.correct_answers_count}/{result.total_questions}
             </span>{" "}
-            câu hỏi ({percentage}%).
+            câu hỏi
           </p>
         </div>
 
-        {/* Action Buttons */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-          <Button variant="outline" size="sm" onClick={onRetry}>
-            <RotateCcw className="size-4" />
-            Làm lại bài kiểm tra
+        <div className="relative mt-8 flex flex-wrap items-center justify-center gap-3">
+          <Button size="lg" onClick={onRetry}>
+            <RotateCcw className="size-5" strokeWidth={2.75} aria-hidden />
+            Làm lại
           </Button>
-
-          <Button asChild size="sm">
+          <Button asChild size="lg" variant="outline" className="border-transparent">
             <Link href={`/lessons/${result.lesson_id}`}>
-              <BookOpen className="size-4" />
-              Quay lại bài học
+              <BookOpen className="size-5" strokeWidth={2.5} aria-hidden />
+              Xem lại bài học
             </Link>
           </Button>
-
-          <Button asChild variant="secondary" size="sm">
+          <Button
+            asChild
+            size="lg"
+            variant="ghost"
+            className="hover:bg-white/30 hover:text-inherit"
+          >
             <Link href="/categories">
-              Khám phá bài học khác
-              <ArrowRight className="size-4 ml-1" />
+              Bài khác
+              <ArrowRight className="size-5" strokeWidth={2.75} aria-hidden />
             </Link>
           </Button>
         </div>
-      </Card>
+      </section>
 
-      {/* Detailed Review Section */}
-      <div className="space-y-4">
-        <h3 className="text-h3 text-text">Chi tiết kết quả từng câu hỏi</h3>
+      {/* Review */}
+      <section aria-labelledby="review-title" className="space-y-5">
+        <h2 id="review-title" className="text-h2 text-text">
+          Xem lại từng câu
+        </h2>
 
-        <div className="space-y-4">
+        <ol className="space-y-5">
           {quiz.questions.map((q, idx) => {
             const qResult = resultMap.get(q.id);
             const isCorrect = qResult?.is_correct ?? false;
@@ -98,78 +149,93 @@ export function QuizResult({ quiz, result, onRetry }: QuizResultProps) {
             const correctSet = new Set(qResult?.correct_option_ids || []);
 
             return (
-              <Card
+              <li
                 key={q.id}
-                className={cn(
-                  "border transition-colors",
-                  isCorrect ? "border-success/30 bg-success/5" : "border-danger/30 bg-danger/5",
-                )}
+                style={{ "--i": idx } as React.CSSProperties}
+                className="animate-plop rounded-xl bg-surface p-5 shadow-sm sm:p-6"
               >
-                <CardHeader className="p-4 pb-2 sm:p-6 sm:pb-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1">
-                      <span className="text-xs font-semibold uppercase text-text-muted">
-                        Câu hỏi {idx + 1}
-                      </span>
-                      <p className="text-h3 text-text">{q.content}</p>
-                    </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      {isCorrect ? (
-                        <div className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2.5 py-0.5 text-xs font-semibold text-success">
-                          <CheckCircle2 className="size-3.5" />
-                          <span>Đúng</span>
-                        </div>
-                      ) : (
-                        <div className="inline-flex items-center gap-1 rounded-full bg-danger/15 px-2.5 py-0.5 text-xs font-semibold text-danger">
-                          <XCircle className="size-3.5" />
-                          <span>Sai</span>
-                        </div>
-                      )}
-                    </div>
+                <div className="flex items-start gap-4">
+                  <span
+                    className={cn(
+                      "flex size-11 shrink-0 items-center justify-center rounded-md clay-fill",
+                      isCorrect
+                        ? "bg-success text-success-foreground"
+                        : "bg-danger text-danger-foreground",
+                    )}
+                  >
+                    {isCorrect ? (
+                      <Check className="size-6" strokeWidth={3.5} aria-hidden />
+                    ) : (
+                      <X className="size-6" strokeWidth={3.5} aria-hidden />
+                    )}
+                  </span>
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-body-sm font-extrabold text-text-muted">
+                      Câu {idx + 1} · {isCorrect ? "Đúng" : "Sai"}
+                    </p>
+                    <p className="font-display text-xl font-bold leading-snug text-text">
+                      {splitQuestion(q.content).prompt}
+                    </p>
                   </div>
-                </CardHeader>
+                </div>
 
-                <CardContent className="space-y-2 p-4 pt-2 sm:p-6 sm:pt-3">
+                <ul className="mt-5 grid gap-2.5">
                   {q.options.map((opt, optIdx) => {
                     const isSelected = selectedSet.has(opt.id);
                     const isCorrectAnswer = correctSet.has(opt.id);
+                    const isWrongPick = isSelected && !isCorrectAnswer;
                     const letter = String.fromCharCode(65 + optIdx);
 
                     return (
-                      <div
+                      <li
                         key={opt.id}
                         className={cn(
-                          "flex items-center justify-between gap-3 rounded-lg border p-3 text-body-sm transition-all",
+                          "flex min-h-14 items-center gap-3 rounded-lg border-[3px] px-3 py-2",
                           isCorrectAnswer
-                            ? "border-success bg-success/15 font-medium text-success dark:text-emerald-400"
-                            : isSelected && !isCorrect
-                              ? "border-danger bg-danger/15 font-medium text-danger"
-                              : "border-border/60 bg-surface/80 text-text",
+                            ? "border-success bg-success/10"
+                            : isWrongPick
+                              ? "border-danger bg-danger/8"
+                              : "border-transparent bg-surface-2/60",
                         )}
                       >
-                        <div className="flex items-center gap-2.5">
-                          <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-current text-xs font-bold">
-                            {letter}
-                          </span>
-                          <span>{opt.content}</span>
-                        </div>
-
-                        <div className="text-xs font-semibold">
-                          {isCorrectAnswer && <span className="text-success">Đáp án đúng</span>}
-                          {isSelected && !isCorrectAnswer && (
-                            <span className="text-danger">Lựa chọn của bạn</span>
+                        <span
+                          className={cn(
+                            "flex size-9 shrink-0 items-center justify-center rounded-md font-display text-lg font-extrabold",
+                            isCorrectAnswer
+                              ? "bg-success text-success-foreground"
+                              : isWrongPick
+                                ? "bg-danger text-danger-foreground"
+                                : "bg-surface text-text-muted",
                           )}
-                        </div>
-                      </div>
+                          aria-hidden
+                        >
+                          {letter}
+                        </span>
+                        <span className="flex-1 text-body font-bold text-text">{opt.content}</span>
+                        {isCorrectAnswer && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-success px-3 py-1 text-caption text-success-foreground">
+                            <Check className="size-4" strokeWidth={3} aria-hidden />
+                            Đáp án đúng
+                          </span>
+                        )}
+                        {isWrongPick && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-danger px-3 py-1 text-caption text-danger-foreground">
+                            <X className="size-4" strokeWidth={3} aria-hidden />
+                            Bạn chọn
+                          </span>
+                        )}
+                        {isSelected && isCorrectAnswer && (
+                          <span className="sr-only">(bạn đã chọn)</span>
+                        )}
+                      </li>
                     );
                   })}
-                </CardContent>
-              </Card>
+                </ul>
+              </li>
             );
           })}
-        </div>
-      </div>
+        </ol>
+      </section>
     </div>
   );
 }

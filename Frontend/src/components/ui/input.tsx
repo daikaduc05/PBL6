@@ -14,10 +14,10 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       <input
         ref={ref}
         className={cn(
-          "h-10 w-full rounded-sm border bg-surface px-3 text-sm text-text placeholder:text-text-muted",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          "h-12 w-full rounded-md border-2 bg-surface px-4 text-body text-text shadow-[inset_0_2px_0_rgb(30_27_58/0.04)] transition-[border-color,box-shadow] duration-150 placeholder:text-text-muted hover:border-primary/40 focus-visible:border-primary",
+          "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20",
           "disabled:cursor-not-allowed disabled:opacity-50",
-          error ? "border-danger" : "border-border",
+          error ? "border-danger hover:border-danger" : "border-border",
           className,
         )}
         aria-invalid={error || undefined}

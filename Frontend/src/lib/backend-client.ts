@@ -145,14 +145,16 @@ export const contentApi = {
     call<T>("content", path, { ...opts, method: "PUT", body }),
   patch: <T>(path: string, body?: unknown, opts?: CallOptions) =>
     call<T>("content", path, { ...opts, method: "PATCH", body }),
-  delete: <T>(path: string, opts?: CallOptions) => call<T>("content", path, { ...opts, method: "DELETE" }),
+  delete: <T>(path: string, opts?: CallOptions) =>
+    call<T>("content", path, { ...opts, method: "DELETE" }),
 };
 
 export const learningApi = {
   get: <T>(path: string, opts?: CallOptions) => call<T>("learning", path, opts),
   post: <T>(path: string, body?: unknown, opts?: CallOptions) =>
     call<T>("learning", path, { ...opts, method: "POST", body }),
-  delete: <T>(path: string, opts?: CallOptions) => call<T>("learning", path, { ...opts, method: "DELETE" }),
+  delete: <T>(path: string, opts?: CallOptions) =>
+    call<T>("learning", path, { ...opts, method: "DELETE" }),
 };
 
 export const paymentApi = {
@@ -166,7 +168,8 @@ export const notificationApi = {
     call<T>("notification", path, { ...opts, method: "PUT", body }),
   patch: <T>(path: string, body?: unknown, opts?: CallOptions) =>
     call<T>("notification", path, { ...opts, method: "PATCH", body }),
-  del: <T>(path: string, opts?: CallOptions) => call<T>("notification", path, { ...opts, method: "DELETE" }),
+  del: <T>(path: string, opts?: CallOptions) =>
+    call<T>("notification", path, { ...opts, method: "DELETE" }),
 };
 
 /** Endpoints the gateway answers itself rather than proxying (T11). */

@@ -1,15 +1,17 @@
 "use client";
 
 import * as React from "react";
-import { Search, BookOpen, RotateCcw } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { BookOpen, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { PageHeader } from "@/components/ui/page-header";
+import { SearchField } from "@/components/ui/search-field";
+import { EmptyState, ErrorState, Skeleton } from "@/components/ui/state";
 import { CategoryFilter } from "@/components/feature/category-filter";
 import { LevelFilter } from "@/components/feature/level-filter";
 import { LessonCard } from "@/components/feature/lesson-card";
 import { useCategories } from "@/hooks/use-categories";
 import { useLessons } from "@/hooks/use-lessons";
+import { useProfile } from "@/hooks/use-profile";
 import type { LessonLevel } from "@/types/content";
 
 export default function CategoriesPage() {
@@ -26,6 +28,7 @@ export default function CategoriesPage() {
   }, [searchQuery]);
 
   const { data: categories = [], isLoading: isLoadingCategories } = useCategories();
+  const { data: profile } = useProfile();
 
   const {
     data: lessonsData,
@@ -39,6 +42,8 @@ export default function CategoriesPage() {
   });
 
   const lessons = lessonsData?.items ?? [];
+  const isUserVip = Boolean(profile?.is_vip);
+  const hasFilters = selectedCategory !== null || selectedLevel !== "all" || searchQuery !== "";
 
   function handleResetFilters() {
     setSelectedCategory(null);
@@ -47,44 +52,29 @@ export default function CategoriesPage() {
   }
 
   return (
-    <div className="space-y-8">
-      {/* Page Header */}
-      <div className="space-y-2">
-        <div className="inline-flex items-center gap-2 text-body-sm font-semibold text-primary">
-          <BookOpen className="size-4" aria-hidden />
-          <span>Kho tài liệu học tập</span>
-        </div>
-        <h1 className="text-h1 text-text">Khám phá bài học tiếng Anh</h1>
-        <p className="text-body text-text-muted">
-          Lựa chọn chủ đề bài học và cấp độ phù hợp để rèn luyện kỹ năng ngữ pháp, từ vựng và bài
-          tập trắc nghiệm.
-        </p>
-      </div>
+    <div className="space-y-10">
+      <PageHeader
+        title="Khám phá bài học"
+        description="Chọn chủ đề và cấp độ phù hợp để luyện ngữ pháp, từ vựng và làm trắc nghiệm."
+      />
 
-      {/* Filter and Search Bar */}
-      <div className="space-y-4 rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-6">
-        <div className="relative">
-          <Search
-            className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-text-muted"
-            aria-hidden
-          />
-          <Input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm kiếm bài học theo tiêu đề hoặc từ khóa..."
-            className="pl-10 text-body"
-          />
-        </div>
+      {/* Search + filters */}
+      <section aria-label="Bộ lọc bài học" className="space-y-6">
+        <SearchField
+          size="lg"
+          value={searchQuery}
+          onChange={setSearchQuery}
+          label="Tìm bài học"
+          placeholder="Tìm bài học, ví dụ: TOEIC, thì hiện tại..."
+        />
 
-        {/* Categories row */}
-        <div>
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-text-muted">
-            Chủ đề bài học
-          </div>
+        <div className="space-y-3">
+          <h2 className="font-display text-lg font-bold text-text">Chủ đề</h2>
           {isLoadingCategories ? (
-            <div className="flex items-center gap-2 py-1 text-body-sm text-text-muted">
-              <Spinner className="size-4" />
-              <span>Đang tải danh mục...</span>
+            <div className="flex flex-wrap gap-2.5" aria-hidden>
+              {["w-36", "w-28", "w-24", "w-28", "w-20", "w-40"].map((w, i) => (
+                <Skeleton key={i} className={`h-11 rounded-full ${w}`} />
+              ))}
             </div>
           ) : (
             <CategoryFilter
@@ -95,76 +85,70 @@ export default function CategoriesPage() {
           )}
         </div>
 
-        {/* Level filter row */}
-        <div className="border-t border-border/50 pt-3">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-text-muted">
-            Cấp độ
-          </div>
+        <div className="space-y-3">
+          <h2 className="font-display text-lg font-bold text-text">Cấp độ</h2>
           <LevelFilter value={selectedLevel} onChange={setSelectedLevel} />
         </div>
-      </div>
+      </section>
 
-      {/* Lessons List Section */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-h3 text-text">
-            Danh sách bài học
-            {!isLoadingLessons && (
-              <span className="ml-2 text-body-sm font-normal text-text-muted">
-                ({lessons.length} bài)
-              </span>
+      {/* Results */}
+      <section aria-labelledby="lesson-list-title" className="space-y-5">
+        <div className="flex min-h-11 items-center justify-between gap-3">
+          <h2 id="lesson-list-title" className="text-h2 text-text">
+            {isLoadingLessons ? (
+              "Danh sách bài học"
+            ) : (
+              <>
+                <span className="tabular">{lessons.length}</span> bài học
+              </>
             )}
           </h2>
 
-          {(selectedCategory !== null || selectedLevel !== "all" || searchQuery !== "") && (
+          {hasFilters && (
             <Button variant="ghost" size="sm" onClick={handleResetFilters}>
-              <RotateCcw className="size-3.5" aria-hidden />
+              <RotateCcw className="size-4" strokeWidth={2.5} aria-hidden />
               Đặt lại bộ lọc
             </Button>
           )}
         </div>
 
         {isLoadingLessons ? (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3, 4, 5, 6].map((idx) => (
-              <div
-                key={idx}
-                className="h-64 animate-pulse rounded-lg border border-border bg-surface-2/60"
-              />
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-hidden>
+            {[0, 1, 2, 3, 4, 5].map((idx) => (
+              <Skeleton key={idx} className="h-[300px]" />
             ))}
           </div>
         ) : isLessonsError ? (
-          <div className="rounded-xl border border-danger/20 bg-danger/5 p-8 text-center space-y-3">
-            <p className="text-body text-danger">
-              Không thể tải danh sách bài học. Vui lòng thử lại sau.
-            </p>
-            <Button variant="outline" size="sm" onClick={() => refetch()}>
-              Thử lại
-            </Button>
-          </div>
+          <ErrorState
+            title="Không tải được danh sách bài học"
+            description="Kiểm tra kết nối mạng rồi thử lại nhé."
+            action={
+              <Button variant="outline" onClick={() => refetch()}>
+                <RotateCcw className="size-4" strokeWidth={2.5} aria-hidden />
+                Thử lại
+              </Button>
+            }
+          />
         ) : lessons.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-surface/50 p-12 text-center space-y-4">
-            <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-surface-2 text-text-muted">
-              <BookOpen className="size-6" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-h3 text-text">Chưa tìm thấy bài học phù hợp</h3>
-              <p className="text-body-sm text-text-muted">
-                Hãy thử thay đổi từ khóa tìm kiếm hoặc chọn chủ đề và cấp độ khác.
-              </p>
-            </div>
-            <Button variant="outline" size="sm" onClick={handleResetFilters}>
-              Xem tất cả bài học
-            </Button>
-          </div>
+          <EmptyState
+            icon={BookOpen}
+            title="Chưa tìm thấy bài học phù hợp"
+            description="Thử từ khoá khác hoặc chọn chủ đề và cấp độ khác."
+            action={<Button onClick={handleResetFilters}>Xem tất cả bài học</Button>}
+          />
         ) : (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {lessons.map((lesson) => (
-              <LessonCard key={lesson.id} lesson={lesson} />
+            {lessons.map((lesson, i) => (
+              <LessonCard
+                key={lesson.id}
+                lesson={lesson}
+                index={i}
+                locked={lesson.access === "vip" && profile !== undefined && !isUserVip}
+              />
             ))}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }
