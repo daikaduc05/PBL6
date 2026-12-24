@@ -1,0 +1,27 @@
+@exam|toeic-reading-1|toeic|Đề thi thử TOEIC Reading 01|MEDIUM|15
+# Part 5
+Q|The marketing team will ___ its new campaign at the staff meeting on Thursday.|present|presentation|presenter|presentable|Sau will cần động từ nguyên mẫu.
+Q|All visitors must sign in at the front desk ___ entering the laboratory.|before|during|among|despite|Before + V-ing chỉ việc phải làm trước.
+Q|Ms. Pham's proposal was more ___ than the one submitted by the consulting firm.|detailed|detail|details|detailing|Cấu trúc more + tính từ + than.
+Q|The warehouse in Da Nang has ___ enough space to store the seasonal stock.|barely|bare|barest|bareness|Cần trạng từ bổ nghĩa cho enough.
+Q|If the shipment ___ by noon, the technicians can begin the installation today.|arrives|will arrive|arrived|arriving|Câu điều kiện loại 1 dùng hiện tại đơn ở mệnh đề if.
+Q|Employees ___ wish to join the training course should contact Human Resources.|who|whose|whom|which|Đại từ quan hệ chỉ người, làm chủ ngữ.
+Q|The restaurant received excellent reviews ___ its limited menu.|despite|although|because|unless|Despite đi với cụm danh từ và chỉ sự tương phản.
+Q|Please keep your receipt, as refunds cannot be ___ without proof of purchase.|issued|issuing|issue|issuer|Bị động sau cannot be cần quá khứ phân từ.
+Q|Sales of electric bicycles have risen ___ since the new cycle lanes opened.|steadily|steady|steadiness|steadied|Trạng từ bổ nghĩa cho động từ risen.
+Q|The two designers completed the brochure by ___, without any outside help.|themselves|they|their|them|By themselves nghĩa là tự làm.
+# Part 6
+P|To: All tenants / From: Harbour View Property Management / Subject: Lift maintenance / The east lift will be out of service on Tuesday, 14 May, from 8 a.m. to 3 p.m. ___(1), the west lift will operate as usual. Tenants who are expecting large deliveries that day are asked to ___(2) them for another date. We apologise for any inconvenience this work may ___(3).
+Q|Which option best completes blank (1)?|During this time|As a result of this|In contrast to them|Until last week|Cụm này nối với khoảng thời gian vừa nêu.
+Q|Which option best completes blank (2)?|reschedule|rescheduled|rescheduling|to rescheduling|Are asked to + động từ nguyên mẫu.
+Q|Which option best completes blank (3)?|cause|occur|happen|result|Cause đi với tân ngữ inconvenience, các từ còn lại không nhận tân ngữ trực tiếp.
+# Part 7
+P|Greenleaf Office Supplies / Order 20817 / Customer: Linh Tran, Bright Path Tutoring / 6 whiteboards - in stock, ships 3 June / 40 notebooks - in stock, ships 3 June / 2 desk lamps - out of stock, expected 17 June / Note: Orders over $200 qualify for free delivery. Your total is $236. Items that are out of stock will be sent separately at no extra charge.
+Q|What will be sent on 3 June?|Whiteboards and notebooks|Desk lamps only|The complete order|Notebooks only|Hai mặt hàng này ghi in stock, ships 3 June.
+Q|Why will Ms. Tran pay nothing for delivery?|Her order is over $200|She is a new customer|Some items are late|She works at a school|Tổng 236 đô vượt mức 200 đô.
+Q|What is indicated about the desk lamps?|They will arrive in a separate shipment|They have been discontinued|They cost extra to deliver|They were ordered by mistake|Hàng hết sẽ được gửi riêng, không tính thêm phí.
+P|From: Daniel Okafor / To: Mei Suzuki / Subject: Friday's client visit / Hi Mei, The visitors from Orbis Foods now land at 11:40, two hours later than planned, so we will have to move the factory tour to the afternoon. Could you ask the canteen to prepare lunch for eight at 12:45 instead of noon? I will collect the group from the airport myself. The contract discussion stays at 4 p.m. because their director has a call at 5. Thanks, Daniel
+Q|Why is the schedule being changed?|The visitors' flight arrives later|The factory is closed in the morning|The director cancelled a call|The canteen is fully booked|Chuyến bay đến muộn hơn hai giờ.
+Q|What is Ms. Suzuki asked to do?|Change a lunch arrangement|Drive to the airport|Lead a factory tour|Revise a contract|Daniel nhờ báo canteen đổi giờ ăn.
+Q|What time will the contract discussion begin?|4 p.m.|12:45 p.m.|11:40 a.m.|5 p.m.|The contract discussion stays at 4 p.m.
+Q|What is suggested about Mr. Okafor?|He will meet the visitors on arrival|He works for Orbis Foods|He will miss the factory tour|He booked the flight|Daniel viết sẽ tự đón đoàn ở sân bay.
