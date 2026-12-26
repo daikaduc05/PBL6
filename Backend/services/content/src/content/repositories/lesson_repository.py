@@ -4,7 +4,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from content.models.lesson import Lesson
+from content.models.lesson import Lesson, LessonStatus
 
 
 class LessonRepository:
@@ -19,10 +19,13 @@ class LessonRepository:
         category_id: uuid.UUID | None = None,
         level: str | None = None,
         q: str | None = None,
+        status: LessonStatus | None = None,
         limit: int = 20,
         offset: int = 0,
     ) -> list[Lesson]:
         query = select(Lesson)
+        if status:
+            query = query.where(Lesson.status == status)
         if category_id:
             query = query.where(Lesson.category_id == category_id)
         if level:

@@ -72,10 +72,11 @@ class FakeLessonRepository:
         category_id: uuid.UUID | None = None,
         level: str | None = None,
         q: str | None = None,
+        status: LessonStatus | None = None,
         limit: int = 20,
         offset: int = 0,
     ) -> list[Lesson]:
-        return list(self._items.values())
+        return [x for x in self._items.values() if status is None or x.status == status]
 
     async def create(
         self,

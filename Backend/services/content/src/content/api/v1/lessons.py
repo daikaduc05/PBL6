@@ -7,7 +7,7 @@ from pbl6_common.errors import NotFoundError
 from pydantic import BaseModel
 
 from content.deps import get_lesson_service
-from content.models.lesson import LessonAccess
+from content.models.lesson import LessonAccess, LessonStatus
 from content.schemas.lesson import (
     LessonCreate,
     LessonResponse,
@@ -16,6 +16,15 @@ from content.schemas.lesson import (
 from content.services.lesson_service import LessonService
 
 router = APIRouter(prefix="/lessons", tags=["Lessons"])
+
+# Staff manage lessons in every state through these same endpoints (the admin
+# console lists and edits drafts). Everyone else, signed in or not, only ever
+# sees published lessons: drafts, pending and rejected ones are not public.
+_STAFF_ROLES = {"ADMIN", "EDITOR"}
+
+
+def _is_staff(user: UserContext | None) -> bool:
+    return user is not None and bool(set(user.roles) & _STAFF_ROLES)
 
 
 class LessonListResponse(BaseModel):
@@ -37,7 +46,12 @@ async def list_lessons(
 ):
     offset = (page - 1) * size
     lessons = await service.get_lessons(
-        category_id=category_id, level=level, q=q, limit=size, offset=offset
+        category_id=category_id,
+        level=level,
+        q=q,
+        status=None if _is_staff(user) else LessonStatus.PUBLISHED,
+        limit=size,
+        offset=offset,
     )
 
     response_items = []
@@ -66,7 +80,9 @@ async def get_lesson(
     user: UserContext | None = Depends(get_optional_user),
 ):
     lesson = await service.get_lesson(lesson_id)
-    if not lesson:
+    # An unpublished lesson answers exactly like a missing one, so its id
+    # reveals nothing to someone who is not staff.
+    if not lesson or (lesson.status != LessonStatus.PUBLISHED and not _is_staff(user)):
         raise NotFoundError("Không tìm thấy bài học.")
 
     resp = LessonResponse.model_validate(lesson)
