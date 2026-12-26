@@ -1,6 +1,7 @@
 // Data hooks — same endpoints and query keys as Frontend/src/hooks/*.
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, refreshSession } from "@/lib/api";
+import { isPaid, type PendingPayment } from "@/lib/pending-payment";
 import type {
   AnswerSubmit,
   CategoryTree,
@@ -71,11 +72,22 @@ export function useLessons(filter: LessonFilter) {
     // page, so a full page is the only reliable "there may be more" signal.
     getNextPageParam: (last) => (last.items.length >= PAGE_SIZE ? last.page + 1 : undefined),
     // It also lists DRAFT/PENDING/REJECTED lessons to everyone; students
-    // should only ever see published ones.
-    select: (data) => ({
-      ...data,
-      pages: data.pages.map((pg) => ({ ...pg, items: pg.items.filter((l) => l.status === "published") })),
-    }),
+    // should only ever see published ones. Older servers sort by created_at
+    // alone, so a lesson can come back on two pages: keep its first copy.
+    select: (data) => {
+      const seen = new Set<string>();
+      return {
+        ...data,
+        pages: data.pages.map((pg) => ({
+          ...pg,
+          items: pg.items.filter((l) => {
+            if (l.status !== "published" || seen.has(l.id)) return false;
+            seen.add(l.id);
+            return true;
+          }),
+        })),
+      };
+    },
     staleTime: 60 * 1000,
   });
 }
@@ -169,24 +181,25 @@ export function useCheckout() {
   });
 }
 
-/** Polls /users/me while waiting for the SePay webhook to flip is_vip
- * (webhook -> outbox -> RabbitMQ -> account). Once VIP, refreshes the token
- * pair so the JWT's `tier` claim becomes "vip" and VIP lessons unlock. */
-export function useVipWatch(enabled: boolean) {
+/** Polls /users/me while waiting for the SePay webhook to grant VIP
+ * (webhook -> outbox -> RabbitMQ -> account). Paid means vip_expired_at moved,
+ * so a renewal by a user who is already VIP counts too. Once paid, refreshes
+ * the token pair so the JWT's `tier` claim becomes "vip" and VIP lessons unlock. */
+export function useVipWatch(pending: PendingPayment | null) {
   const qc = useQueryClient();
   return useQuery({
-    queryKey: ["profile", "vip-watch"],
+    queryKey: ["profile", "vip-watch", pending?.tx.transaction_id],
     queryFn: async () => {
       const p = await api.get<UserProfile>("/api/users/me");
-      if (p.is_vip) {
+      if (pending && isPaid(p, pending)) {
         await refreshSession();
         qc.setQueryData(["profile"], p);
         qc.invalidateQueries({ queryKey: ["lesson"] });
       }
       return p;
     },
-    enabled,
-    refetchInterval: (q) => (q.state.data?.is_vip ? false : 3000),
+    enabled: Boolean(pending && !pending.paid),
+    refetchInterval: (q) => (pending && isPaid(q.state.data, pending) ? false : 3000),
   });
 }
 
