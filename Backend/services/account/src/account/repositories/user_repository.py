@@ -65,7 +65,12 @@ class UserRepository:
 
         total = await self._session.scalar(select(func.count()).select_from(base.subquery()))
 
-        stmt = base.order_by(User.created_at.desc()).offset((page - 1) * size).limit(size)
+        # id breaks ties between users created in the same instant (seeds, imports).
+        stmt = (
+            base.order_by(User.created_at.desc(), User.id.desc())
+            .offset((page - 1) * size)
+            .limit(size)
+        )
         result = await self._session.execute(stmt)
         return list(result.scalars().all()), total or 0
 
