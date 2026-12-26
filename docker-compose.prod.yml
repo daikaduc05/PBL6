@@ -276,6 +276,8 @@ services:
       - NOTIFICATION_SERVICE_URL=http://notification-service:8005
       # db 1: kept apart from the services' own keys in db 0
       - REDIS_URL=redis://redis:6379/1
+      # account writes locked users to db 0; the gateway refuses their tokens
+      - LOCKED_USERS_REDIS_URL=redis://redis:6379/0
       - RATE_LIMIT_PER_MINUTE=${RATE_LIMIT_PER_MINUTE:-100}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
