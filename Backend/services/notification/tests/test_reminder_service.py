@@ -1,7 +1,7 @@
-"""T14 — who gets reminded at which hour (function 8.1)."""
+"""T14 — who gets reminded at what time (function 8.1)."""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -17,12 +17,12 @@ NEVER_CONFIGURED = ActiveUser(id=uuid.uuid4(), email="macdinh@pbl6.test", full_n
 
 
 class FakeSettingRepo:
-    def __init__(self, *, by_hour: dict[int, set[uuid.UUID]], configured: set[uuid.UUID]):
-        self._by_hour = by_hour
+    def __init__(self, *, by_time: dict[time, set[uuid.UUID]], configured: set[uuid.UUID]):
+        self._by_time = by_time
         self._configured = configured
 
-    async def user_ids_wanting_hour(self, hour: int) -> set[uuid.UUID]:
-        return self._by_hour.get(hour, set())
+    async def user_ids_wanting_time(self, *, start: time, end: time) -> set[uuid.UUID]:
+        return {uid for at, ids in self._by_time.items() if start <= at <= end for uid in ids}
 
     async def user_ids_with_a_row(self) -> set[uuid.UUID]:
         return self._configured
@@ -65,7 +65,7 @@ class FakeEmail:
 def build(
     *,
     users: list[ActiveUser],
-    by_hour: dict[int, set[uuid.UUID]],
+    by_time: dict[time, set[uuid.UUID]],
     configured: set[uuid.UUID],
     studied: set[uuid.UUID] | None = None,
     already_reminded: set[uuid.UUID] | None = None,
@@ -78,17 +78,21 @@ def build(
 
     service = ReminderService(
         messages=messages,
-        settings=FakeSettingRepo(by_hour=by_hour, configured=configured),
+        settings=FakeSettingRepo(by_time=by_time, configured=configured),
         external=FakeExternalReader(users, studied),
         email=email,
+        commit=no_commit,
         sleep=no_sleep,
     )
     return service, messages, email
 
 
-def at(hour: int) -> tuple[int, datetime]:
-    now = datetime(2026, 10, 15, hour, 0, tzinfo=VN)
-    return hour, local_day_start(now)
+async def no_commit() -> None:
+    return None
+
+
+def at(hour: int, minute: int = 0) -> datetime:
+    return datetime(2026, 10, 15, hour, minute, tzinfo=VN)
 
 
 # --------------------------------------------------------------------------
@@ -99,12 +103,11 @@ def at(hour: int) -> tuple[int, datetime]:
 async def test_reminds_only_people_who_chose_this_hour():
     service, messages, email = build(
         users=[EARLY_BIRD, NIGHT_OWL],
-        by_hour={7: {EARLY_BIRD.id}, 22: {NIGHT_OWL.id}},
+        by_time={time(7): {EARLY_BIRD.id}, time(22): {NIGHT_OWL.id}},
         configured={EARLY_BIRD.id, NIGHT_OWL.id},
     )
 
-    hour, day_start = at(7)
-    await service.run(hour=hour, day_start=day_start)
+    await service.run(now=at(7))
 
     assert [u for u, _ in messages.created] == [EARLY_BIRD.id]
     assert email.sent == [EARLY_BIRD.email]
@@ -113,12 +116,11 @@ async def test_reminds_only_people_who_chose_this_hour():
 async def test_the_night_owl_is_reminded_at_their_own_hour():
     service, messages, _ = build(
         users=[EARLY_BIRD, NIGHT_OWL],
-        by_hour={7: {EARLY_BIRD.id}, 22: {NIGHT_OWL.id}},
+        by_time={time(7): {EARLY_BIRD.id}, time(22): {NIGHT_OWL.id}},
         configured={EARLY_BIRD.id, NIGHT_OWL.id},
     )
 
-    hour, day_start = at(22)
-    await service.run(hour=hour, day_start=day_start)
+    await service.run(now=at(22))
 
     assert [u for u, _ in messages.created] == [NIGHT_OWL.id]
 
@@ -126,16 +128,75 @@ async def test_the_night_owl_is_reminded_at_their_own_hour():
 async def test_nobody_is_reminded_at_an_hour_no_one_chose():
     service, messages, email = build(
         users=[EARLY_BIRD, NIGHT_OWL],
-        by_hour={7: {EARLY_BIRD.id}, 22: {NIGHT_OWL.id}},
+        by_time={time(7): {EARLY_BIRD.id}, time(22): {NIGHT_OWL.id}},
         configured={EARLY_BIRD.id, NIGHT_OWL.id},
     )
 
-    hour, day_start = at(13)
-    run = await service.run(hour=hour, day_start=day_start)
+    run = await service.run(now=at(13))
 
     assert messages.created == []
     assert email.sent == []
     assert run.candidates == 0
+
+
+async def test_reminds_at_the_chosen_minute_not_before():
+    service, messages, _ = build(
+        users=[EARLY_BIRD], by_time={time(6, 45): {EARLY_BIRD.id}}, configured={EARLY_BIRD.id}
+    )
+
+    await service.run(now=at(6, 44))
+    assert messages.created == []
+
+    await service.run(now=at(6, 45))
+    assert [u for u, _ in messages.created] == [EARLY_BIRD.id]
+
+
+@pytest.mark.parametrize(("minute", "reminded"), [(50, True), (55, True), (56, False)])
+async def test_catches_up_on_minutes_missed_recently(minute, reminded):
+    """A restart or a long mailing can skip the exact minute someone chose."""
+    service, messages, _ = build(
+        users=[EARLY_BIRD], by_time={time(6, 45): {EARLY_BIRD.id}}, configured={EARLY_BIRD.id}
+    )
+
+    await service.run(now=at(6, minute))
+
+    assert bool(messages.created) is reminded
+
+
+async def test_does_not_reach_back_into_yesterday():
+    """Yesterday's 23:58 reminder is not in today's dedupe, so it would repeat."""
+    service, messages, _ = build(
+        users=[NIGHT_OWL], by_time={time(23, 58): {NIGHT_OWL.id}}, configured={NIGHT_OWL.id}
+    )
+
+    await service.run(now=at(0, 3))
+
+    assert messages.created == []
+
+
+async def test_notifications_are_committed_before_any_email_leaves():
+    """Otherwise a crash mid-mailing rolls them back and everyone is mailed again."""
+    order: list[str] = []
+
+    class RecordingEmail(FakeEmail):
+        async def send(self, *, to, template, context) -> bool:
+            order.append("email")
+            return True
+
+    async def commit() -> None:
+        order.append("commit")
+
+    service = ReminderService(
+        messages=FakeMessageRepo(),
+        settings=FakeSettingRepo(by_time={time(7): {EARLY_BIRD.id}}, configured=set()),
+        external=FakeExternalReader([EARLY_BIRD]),
+        email=RecordingEmail(),
+        commit=commit,
+    )
+
+    await service.run(now=at(7))
+
+    assert order == ["commit", "email"]
 
 
 # --------------------------------------------------------------------------
@@ -147,21 +208,19 @@ async def test_user_without_settings_is_reminded_at_the_default_hour():
     """Most learners never touch settings, so they have no row at all."""
     service, messages, _ = build(
         users=[NEVER_CONFIGURED],
-        by_hour={},
+        by_time={},
         configured=set(),
     )
 
-    hour, day_start = at(20)  # DEFAULT_REMINDER_HOUR
-    await service.run(hour=hour, day_start=day_start)
+    await service.run(now=at(20))  # DEFAULT_REMINDER_HOUR
 
     assert [u for u, _ in messages.created] == [NEVER_CONFIGURED.id]
 
 
 async def test_user_without_settings_is_not_reminded_at_other_hours():
-    service, messages, _ = build(users=[NEVER_CONFIGURED], by_hour={}, configured=set())
+    service, messages, _ = build(users=[NEVER_CONFIGURED], by_time={}, configured=set())
 
-    hour, day_start = at(7)
-    await service.run(hour=hour, day_start=day_start)
+    await service.run(now=at(7))
 
     assert messages.created == []
 
@@ -170,12 +229,11 @@ async def test_moving_away_from_the_default_hour_stops_the_default_reminder():
     """Someone who picked 07:00 must not also be reminded at 20:00."""
     service, messages, _ = build(
         users=[EARLY_BIRD],
-        by_hour={7: {EARLY_BIRD.id}},
+        by_time={time(7): {EARLY_BIRD.id}},
         configured={EARLY_BIRD.id},
     )
 
-    hour, day_start = at(20)
-    await service.run(hour=hour, day_start=day_start)
+    await service.run(now=at(20))
 
     assert messages.created == []
 
@@ -184,13 +242,12 @@ async def test_switching_the_reminder_off_silences_every_hour():
     # Has a row (so no default fallback) but appears under no hour.
     service, messages, _ = build(
         users=[EARLY_BIRD],
-        by_hour={},
+        by_time={},
         configured={EARLY_BIRD.id},
     )
 
     for hour in (7, 20, 22):
-        _, day_start = at(hour)
-        await service.run(hour=hour, day_start=day_start)
+        await service.run(now=at(hour))
 
     assert messages.created == []
 
@@ -203,13 +260,12 @@ async def test_switching_the_reminder_off_silences_every_hour():
 async def test_skips_someone_who_already_studied_today():
     service, messages, email = build(
         users=[EARLY_BIRD],
-        by_hour={7: {EARLY_BIRD.id}},
+        by_time={time(7): {EARLY_BIRD.id}},
         configured={EARLY_BIRD.id},
         studied={EARLY_BIRD.id},
     )
 
-    hour, day_start = at(7)
-    run = await service.run(hour=hour, day_start=day_start)
+    run = await service.run(now=at(7))
 
     assert messages.created == []
     assert email.sent == []
@@ -220,13 +276,12 @@ async def test_skips_someone_already_reminded_today():
     """Guards a re-run, or a restart right as the hour ticks over."""
     service, messages, _ = build(
         users=[EARLY_BIRD],
-        by_hour={7: {EARLY_BIRD.id}},
+        by_time={time(7): {EARLY_BIRD.id}},
         configured={EARLY_BIRD.id},
         already_reminded={EARLY_BIRD.id},
     )
 
-    hour, day_start = at(7)
-    run = await service.run(hour=hour, day_start=day_start)
+    run = await service.run(now=at(7))
 
     assert messages.created == []
     assert run.skipped_already_reminded == 1
@@ -240,11 +295,10 @@ async def test_the_notification_carries_the_type_the_dedupe_looks_for():
     is not display copy, so it cannot drift for cosmetic reasons.
     """
     service, messages, _ = build(
-        users=[EARLY_BIRD], by_hour={7: {EARLY_BIRD.id}}, configured={EARLY_BIRD.id}
+        users=[EARLY_BIRD], by_time={time(7): {EARLY_BIRD.id}}, configured={EARLY_BIRD.id}
     )
 
-    hour, day_start = at(7)
-    await service.run(hour=hour, day_start=day_start)
+    await service.run(now=at(7))
 
     assert messages.created[0][1] == MessageType.STUDY_REMINDER
 
@@ -278,16 +332,16 @@ async def test_pauses_between_email_batches():
     messages = FakeMessageRepo()
     service = ReminderService(
         messages=messages,
-        settings=FakeSettingRepo(by_hour={7: {u.id for u in many}}, configured=set()),
+        settings=FakeSettingRepo(by_time={time(7): {u.id for u in many}}, configured=set()),
         external=FakeExternalReader(many),
         email=FakeEmail(),
+        commit=no_commit,
         email_batch_size=2,
         email_batch_pause_seconds=0.5,
         sleep=record_sleep,
     )
 
-    hour, day_start = at(7)
-    run = await service.run(hour=hour, day_start=day_start)
+    run = await service.run(now=at(7))
 
     assert run.notified == 5
     # Pauses after #2 and #4, but not after the last one.

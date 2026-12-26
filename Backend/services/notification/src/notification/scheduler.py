@@ -1,8 +1,8 @@
-"""Hourly trigger for the study reminder (function 8.1).
+"""Per-minute trigger for the study reminder (function 8.1).
 
-Runs at minute 0 of every hour rather than once at 20:00, because each learner
-chooses their own hour. Each pass only touches the people who asked for the
-hour that just started, so twenty-four cheap passes replace one big one.
+Runs every minute because each learner chooses their own time. A pass only
+touches the people whose time has just come; most find nobody and stop after
+one indexed query.
 """
 
 from __future__ import annotations
@@ -20,11 +20,11 @@ from notification.repositories.external_reader import ExternalReader
 from notification.repositories.message_repository import MessageRepository
 from notification.repositories.setting_repository import SettingRepository
 from notification.services.email_service import EmailService
-from notification.services.reminder_service import ReminderService, local_day_start
+from notification.services.reminder_service import ReminderService
 
 logger = logging.getLogger(__name__)
 
-REMINDER_JOB_ID = "study_reminder_hourly"
+REMINDER_JOB_ID = "study_reminder"
 
 
 async def run_reminder_pass(
@@ -34,7 +34,7 @@ async def run_reminder_pass(
     settings: NotificationSettings,
     now_local: datetime | None = None,
 ) -> None:
-    """One hourly pass. Never raises — a failure must not kill the scheduler."""
+    """One pass. Never raises — a failure must not kill the scheduler."""
     tz = ZoneInfo(settings.reminder_timezone)
     now = now_local or datetime.now(tz)
 
@@ -45,18 +45,17 @@ async def run_reminder_pass(
                 settings=SettingRepository(session),
                 external=ExternalReader(session),
                 email=email_service,
+                # Runs before any email leaves, so an interrupted mailing
+                # cannot produce duplicates on the next pass.
+                commit=session.commit,
                 email_batch_size=settings.email_batch_size,
                 email_batch_pause_seconds=settings.email_batch_pause_seconds,
             )
-            # Notifications are committed before any email leaves, so an
-            # interrupted mailing cannot produce duplicates on the next pass.
-            run = await service.run(hour=now.hour, day_start=local_day_start(now))
-            await session.commit()
-            logger.info("study reminder pass finished: %s", run)
+            await service.run(now=now)
     except Exception:
         # APScheduler swallows exceptions quietly; logging here is the only way
-        # anyone finds out a nightly job has been failing.
-        logger.exception("study reminder pass failed for hour %s", now.hour)
+        # anyone finds out the job has been failing.
+        logger.exception("study reminder pass failed at %s", now)
 
 
 def create_scheduler(
@@ -65,10 +64,12 @@ def create_scheduler(
     email_service: EmailService,
     settings: NotificationSettings,
 ) -> AsyncIOScheduler:
+    # APScheduler logs two INFO lines per run, which is noise once a minute.
+    logging.getLogger("apscheduler.executors").setLevel(logging.WARNING)
     scheduler = AsyncIOScheduler(timezone=ZoneInfo(settings.reminder_timezone))
     scheduler.add_job(
         run_reminder_pass,
-        CronTrigger(minute=0, timezone=ZoneInfo(settings.reminder_timezone)),
+        CronTrigger(minute="*", timezone=ZoneInfo(settings.reminder_timezone)),
         id=REMINDER_JOB_ID,
         kwargs={
             "session_factory": session_factory,
@@ -78,9 +79,9 @@ def create_scheduler(
         # A pass that overruns must not be joined by the next one — two
         # concurrent passes would both see "not reminded yet" and double-send.
         max_instances=1,
-        # If the process was asleep through several hours, run once rather than
-        # firing every missed hour in a burst.
+        # If the process was asleep, run once rather than firing every missed
+        # minute in a burst; the pass itself catches up on recent times.
         coalesce=True,
-        misfire_grace_time=600,
+        misfire_grace_time=60,
     )
     return scheduler

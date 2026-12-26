@@ -20,7 +20,7 @@ from pbl6_common.deps import UserContext, get_current_user
 
 from notification.deps import get_notification_service
 from notification.models.message import MessageType
-from notification.models.setting import DEFAULT_REMINDER_HOUR
+from notification.models.setting import DEFAULT_REMINDER_HOUR, DEFAULT_REMINDER_MINUTE
 from notification.schemas.notification import (
     BulkUpdateResponse,
     MessagePage,
@@ -49,6 +49,7 @@ async def read_settings(
         return SettingsResponse(
             enable_daily_reminder=DEFAULT_ENABLE_DAILY_REMINDER,
             reminder_hour=DEFAULT_REMINDER_HOUR,
+            reminder_minute=DEFAULT_REMINDER_MINUTE,
             device_token=None,
         )
     return row
@@ -64,6 +65,7 @@ async def update_settings(
         user_id=uuid.UUID(user.user_id),
         enable_daily_reminder=body.enable_daily_reminder,
         reminder_hour=body.reminder_hour,
+        reminder_minute=body.reminder_minute,
     )
 
 

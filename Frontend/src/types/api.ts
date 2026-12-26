@@ -109,6 +109,8 @@ export interface NotificationSettings {
   enable_daily_reminder: boolean;
   /** Local hour 0-23, Asia/Ho_Chi_Minh. */
   reminder_hour: number;
+  /** 0-59. */
+  reminder_minute: number;
   device_token: string | null;
 }
 
@@ -118,6 +120,7 @@ export interface NotificationSettings {
 export interface UpdateNotificationSettings {
   enable_daily_reminder: boolean;
   reminder_hour: number;
+  reminder_minute: number;
 }
 
 /** One admin action from account's append-only audit trail

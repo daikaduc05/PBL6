@@ -15,11 +15,15 @@ import { ClientApiError } from "@/lib/api-client";
 import type { UpdateNotificationSettings } from "@/types/api";
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
+const MINUTES = Array.from({ length: 60 }, (_, m) => m);
+
+const pad = (n: number) => String(n).padStart(2, "0");
 
 // Only ever used while a request is in flight, never as a stand-in for
 // settings we failed to load — see the error branch below.
 const DEFAULT_ENABLED = true;
 const DEFAULT_HOUR = 20;
+const DEFAULT_MINUTE = 0;
 
 export function ReminderSettings() {
   const { data: settings, isLoading, isError, refetch } = useNotificationSettings();
@@ -34,12 +38,22 @@ export function ReminderSettings() {
 
   const current = draft ?? settings;
   const enabled = current?.enable_daily_reminder ?? DEFAULT_ENABLED;
-  const hour = current?.reminder_hour ?? DEFAULT_HOUR;
+  const savedHour = current?.reminder_hour ?? DEFAULT_HOUR;
+  const savedMinute = current?.reminder_minute ?? DEFAULT_MINUTE;
+
+  // The time is saved with a button, not on every change: going from 07:30 to
+  // 20:45 passes through 20:30, and saving that halfway value could fire
+  // today's reminder at the wrong time.
+  const [picked, setPicked] = React.useState<{ hour: number; minute: number } | null>(null);
+  const hour = picked?.hour ?? savedHour;
+  const minute = picked?.minute ?? savedMinute;
+  const timeChanged = hour !== savedHour || minute !== savedMinute;
 
   async function save(next: UpdateNotificationSettings) {
     setDraft(next);
     try {
       await update.mutateAsync(next);
+      setPicked(null);
       toast.success("Đã lưu cài đặt nhắc học.");
     } catch (err) {
       toast.error(err instanceof ClientApiError ? errorMessageFor(err.code) : "Đã có lỗi xảy ra.");
@@ -102,34 +116,82 @@ export function ReminderSettings() {
             checked={enabled}
             disabled={update.isPending}
             onCheckedChange={(next) =>
-              void save({ enable_daily_reminder: next, reminder_hour: hour })
+              void save({
+                enable_daily_reminder: next,
+                reminder_hour: savedHour,
+                reminder_minute: savedMinute,
+              })
             }
           />
         </div>
 
-        <div className="flex items-center justify-between gap-4">
-          <Label htmlFor="reminder-hour" className="text-body">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <span id="reminder-time-label" className="text-body font-bold text-text">
             Giờ nhắc
-          </Label>
-          <Select
-            id="reminder-hour"
-            wrapperClassName="w-32"
-            value={hour}
-            // Turning reminders off leaves the hour visible but inert —
-            // clearer than hiding it, and the value is still there when the
-            // user switches back on.
-            disabled={!enabled || update.isPending}
-            onChange={(e) =>
-              void save({ enable_daily_reminder: enabled, reminder_hour: Number(e.target.value) })
-            }
+          </span>
+          {/* Turning reminders off leaves the time visible but inert —
+              clearer than hiding it, and the value is still there when the
+              user switches back on. */}
+          <div
+            role="group"
+            aria-labelledby="reminder-time-label"
+            className="flex items-center gap-2"
           >
-            {HOURS.map((h) => (
-              <option key={h} value={h}>
-                {String(h).padStart(2, "0")}:00
-              </option>
-            ))}
-          </Select>
+            <Select
+              aria-label="Giờ"
+              wrapperClassName="w-24"
+              value={hour}
+              disabled={!enabled || update.isPending}
+              onChange={(e) => setPicked({ hour: Number(e.target.value), minute })}
+            >
+              {HOURS.map((h) => (
+                <option key={h} value={h}>
+                  {pad(h)}
+                </option>
+              ))}
+            </Select>
+            <span aria-hidden>:</span>
+            <Select
+              aria-label="Phút"
+              wrapperClassName="w-24"
+              value={minute}
+              disabled={!enabled || update.isPending}
+              onChange={(e) => setPicked({ hour, minute: Number(e.target.value) })}
+            >
+              {MINUTES.map((m) => (
+                <option key={m} value={m}>
+                  {pad(m)}
+                </option>
+              ))}
+            </Select>
+          </div>
         </div>
+
+        {enabled && timeChanged && (
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={update.isPending}
+              onClick={() => setPicked(null)}
+            >
+              Hủy
+            </Button>
+            <Button
+              size="sm"
+              disabled={update.isPending}
+              onClick={() =>
+                void save({
+                  enable_daily_reminder: enabled,
+                  reminder_hour: hour,
+                  reminder_minute: minute,
+                })
+              }
+            >
+              Lưu giờ {pad(hour)}:{pad(minute)}
+            </Button>
+          </div>
+        )}
 
         {update.isPending && (
           <p className="flex items-center gap-2 text-body-sm text-text-muted">

@@ -8,7 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from notification.models.message import MessageType
-from notification.models.setting import DEFAULT_REMINDER_HOUR
+from notification.models.setting import DEFAULT_REMINDER_HOUR, DEFAULT_REMINDER_MINUTE
 
 
 class MessageResponse(BaseModel):
@@ -50,6 +50,7 @@ class SettingsResponse(BaseModel):
 
     enable_daily_reminder: bool
     reminder_hour: int = Field(description="Local hour (0-23, Asia/Ho_Chi_Minh)")
+    reminder_minute: int = Field(description="Minute of that hour (0-59)")
     device_token: str | None = None
 
 
@@ -62,11 +63,17 @@ class UpdateSettingsRequest(BaseModel):
     """
 
     enable_daily_reminder: bool
-    # An early riser picks 7, a night owl picks 22. Hour precision only — the
-    # scheduler wakes once an hour, so minutes would be stored and ignored.
+    # An early riser picks 6:45, a night owl picks 22:30.
     reminder_hour: int = Field(
         default=DEFAULT_REMINDER_HOUR,
         ge=0,
         le=23,
         description="Local hour to be reminded at (0-23, Asia/Ho_Chi_Minh)",
+    )
+    # Optional so a mobile build that only knows about hours still means HH:00.
+    reminder_minute: int = Field(
+        default=DEFAULT_REMINDER_MINUTE,
+        ge=0,
+        le=59,
+        description="Minute of that hour (0-59)",
     )

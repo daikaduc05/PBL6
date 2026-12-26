@@ -65,6 +65,7 @@ export interface NotificationPage {
 export interface NotificationSettings {
   enable_daily_reminder: boolean;
   reminder_hour: number;
+  reminder_minute: number;
   device_token: string | null;
 }
 

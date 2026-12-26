@@ -4,7 +4,7 @@ Owner: Đạt · port `8005` · schema `notification` on the shared Supabase dat
 
 Two areas live here (spec `Document/notif_spec.md`):
 
-- **Notifications** — in-app messages, email, the 20:00 study reminder, RabbitMQ consumers (functions 8.1–8.5).
+- **Notifications** — in-app messages, email, the daily study reminder (at a time each learner picks), RabbitMQ consumers (functions 8.1–8.5).
 - **Recommendation** — `GET /api/v1/lessons/recommended`, rule-based then collaborative filtering (T17/T18).
 
 They share one service because the recommender owns no data of its own —

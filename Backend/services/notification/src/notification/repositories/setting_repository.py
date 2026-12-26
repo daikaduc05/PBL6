@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import uuid
+from datetime import time
 
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,6 +26,7 @@ class SettingRepository:
         user_id: uuid.UUID,
         enable_daily_reminder: bool,
         reminder_hour: int,
+        reminder_minute: int,
     ) -> NotificationSetting:
         """One upsert rather than SELECT-then-INSERT: two concurrent requests
         would both see "no row" and the second INSERT would fail on the key.
@@ -36,6 +38,7 @@ class SettingRepository:
             "user_id": user_id,
             "enable_daily_reminder": enable_daily_reminder,
             "reminder_hour": reminder_hour,
+            "reminder_minute": reminder_minute,
         }
         stmt = (
             pg_insert(NotificationSetting)
@@ -45,17 +48,20 @@ class SettingRepository:
                 set_={
                     "enable_daily_reminder": enable_daily_reminder,
                     "reminder_hour": reminder_hour,
+                    "reminder_minute": reminder_minute,
                 },
             )
             .returning(NotificationSetting)
         )
         return (await self._session.scalars(stmt)).one()
 
-    async def user_ids_wanting_hour(self, hour: int) -> set[uuid.UUID]:
-        """Users who explicitly asked to be reminded at this hour."""
+    async def user_ids_wanting_time(self, *, start: time, end: time) -> set[uuid.UUID]:
+        """Users who explicitly asked for a time from start to end, inclusive."""
+        chosen = tuple_(NotificationSetting.reminder_hour, NotificationSetting.reminder_minute)
         stmt = select(NotificationSetting.user_id).where(
             NotificationSetting.enable_daily_reminder.is_(True),
-            NotificationSetting.reminder_hour == hour,
+            chosen >= (start.hour, start.minute),
+            chosen <= (end.hour, end.minute),
         )
         return set((await self._session.scalars(stmt)).all())
 
@@ -63,8 +69,8 @@ class SettingRepository:
         """Everyone who has ever saved preferences.
 
         The scheduler needs this to tell "never configured anything" (and so
-        falls back to the default hour) apart from "configured a different
-        hour" — an absent row is a meaningful state here, not missing data.
+        falls back to the default time) apart from "configured a different
+        time" — an absent row is a meaningful state here, not missing data.
         """
         stmt = select(NotificationSetting.user_id)
         return set((await self._session.scalars(stmt)).all())
