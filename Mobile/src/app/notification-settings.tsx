@@ -1,29 +1,44 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import * as React from "react";
-import { Pressable, ScrollView, Switch, Text, View } from "react-native";
-import { Banner, Button, Card, ErrorView, Loading, Page, styles as ui } from "@/components/ui";
+import { ScrollView, Switch, Text, View } from "react-native";
+import { Banner, Button, Card, ErrorView, Field, Loading, Page, styles as ui } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { useNotificationSettings, useUpdateNotificationSettings } from "@/lib/queries";
-import { colors, radius, space, fonts } from "@/lib/theme";
+import { colors, space } from "@/lib/theme";
 import type { NotificationSettings } from "@/types/api";
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** The typed number, or null if it is not a whole number from 0 to max. */
+function parsePart(text: string, max: number): number | null {
+  if (!/^\d{1,2}$/.test(text)) return null;
+  const n = Number(text);
+  return n <= max ? n : null;
+}
 
 function SettingsForm({ initial }: { initial: NotificationSettings }) {
   const update = useUpdateNotificationSettings();
   const [enabled, setEnabled] = React.useState(initial.enable_daily_reminder);
-  const [hour, setHour] = React.useState(initial.reminder_hour);
+  const [hour, setHour] = React.useState(pad(initial.reminder_hour));
+  const [minute, setMinute] = React.useState(pad(initial.reminder_minute));
   const [msg, setMsg] = React.useState<{ tone: "error" | "success"; text: string } | null>(null);
 
   async function save() {
     setMsg(null);
+    const h = parsePart(hour, 23);
+    const m = parsePart(minute, 59);
+    if (h === null || m === null) {
+      setMsg({ tone: "error", text: "Giờ phải từ 0 đến 23 và phút từ 0 đến 59." });
+      return;
+    }
     try {
-      await update.mutateAsync({ enable_daily_reminder: enabled, reminder_hour: hour });
+      await update.mutateAsync({ enable_daily_reminder: enabled, reminder_hour: h, reminder_minute: m });
+      setHour(pad(h));
+      setMinute(pad(m));
       setMsg({ tone: "success", text: "Đã lưu cài đặt nhắc học." });
     } catch (err) {
       setMsg({ tone: "error", text: errorMessage(err) });
     }
   }
-
-  const step = (d: number) => setHour((h) => (h + d + 24) % 24);
 
   return (
     <Page>
@@ -43,24 +58,29 @@ function SettingsForm({ initial }: { initial: NotificationSettings }) {
         </Card>
         <Card style={{ gap: space(3), opacity: enabled ? 1 : 0.5 }}>
           <Text style={ui.h3}>Giờ nhắc (giờ Việt Nam)</Text>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space(6) }}>
-            <Pressable onPress={() => step(-1)} disabled={!enabled} style={stepBtn} accessibilityLabel="Giảm giờ">
-              <Ionicons name="remove" size={24} color={colors.primary} />
-            </Pressable>
-            <Text
-              style={{
-                fontFamily: fonts.displayHeavy,
-                fontSize: 40,
-                color: colors.text,
-                minWidth: 110,
-                textAlign: "center",
-              }}
-            >
-              {String(hour).padStart(2, "0")}:00
-            </Text>
-            <Pressable onPress={() => step(1)} disabled={!enabled} style={stepBtn} accessibilityLabel="Tăng giờ">
-              <Ionicons name="add" size={24} color={colors.primary} />
-            </Pressable>
+          <View style={{ flexDirection: "row", gap: space(3) }}>
+            <View style={{ flex: 1 }}>
+              <Field
+                label="Giờ (0-23)"
+                value={hour}
+                onChangeText={setHour}
+                editable={enabled}
+                keyboardType="number-pad"
+                maxLength={2}
+                selectTextOnFocus
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Field
+                label="Phút (0-59)"
+                value={minute}
+                onChangeText={setMinute}
+                editable={enabled}
+                keyboardType="number-pad"
+                maxLength={2}
+                selectTextOnFocus
+              />
+            </View>
           </View>
         </Card>
         <Button title="Lưu cài đặt" onPress={save} loading={update.isPending} />
@@ -76,14 +96,3 @@ export default function NotificationSettingsScreen() {
     return <ErrorView message={errorMessage(settings.error)} onRetry={() => settings.refetch()} />;
   return <SettingsForm initial={settings.data} />;
 }
-
-const stepBtn = {
-  width: 48,
-  height: 48,
-  borderRadius: radius.full,
-  borderWidth: 1,
-  borderColor: colors.border,
-  alignItems: "center" as const,
-  justifyContent: "center" as const,
-  backgroundColor: colors.background,
-};

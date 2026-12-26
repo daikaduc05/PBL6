@@ -1,6 +1,7 @@
 """Functions 8.3 (view), 8.4 (delete) and 8.5 (toggle)."""
 
 import uuid
+from datetime import time
 
 import pytest
 from notification.models.message import MessageType
@@ -263,21 +264,67 @@ async def test_settings_are_per_user(api_client):
 async def test_defaults_to_the_evening_hour(api_client):
     body = (await api_client.get("/api/v1/notifications/settings", headers=headers())).json()
 
-    assert body["reminder_hour"] == 20
+    assert (body["reminder_hour"], body["reminder_minute"]) == (20, 0)
 
 
-async def test_learner_can_choose_their_own_reminder_hour(api_client):
-    """An early riser picks 7, a night owl picks 22."""
+async def test_learner_can_choose_their_own_reminder_time(api_client):
+    """An early riser picks 6:45, a night owl picks 22:30."""
     saved = await api_client.put(
+        "/api/v1/notifications/settings",
+        json={"enable_daily_reminder": True, "reminder_hour": 6, "reminder_minute": 45},
+        headers=headers(),
+    )
+    assert saved.status_code == 200
+    assert (saved.json()["reminder_hour"], saved.json()["reminder_minute"]) == (6, 45)
+
+    read_back = await api_client.get("/api/v1/notifications/settings", headers=headers())
+    assert (read_back.json()["reminder_hour"], read_back.json()["reminder_minute"]) == (6, 45)
+
+
+async def test_an_hour_without_a_minute_means_on_the_hour(api_client):
+    """Mobile builds from before minutes existed send only the hour."""
+    response = await api_client.put(
         "/api/v1/notifications/settings",
         json={"enable_daily_reminder": True, "reminder_hour": 7},
         headers=headers(),
     )
-    assert saved.status_code == 200
-    assert saved.json()["reminder_hour"] == 7
 
-    read_back = await api_client.get("/api/v1/notifications/settings", headers=headers())
-    assert read_back.json()["reminder_hour"] == 7
+    assert (response.json()["reminder_hour"], response.json()["reminder_minute"]) == (7, 0)
+
+
+@pytest.mark.parametrize("minute", [-1, 60])
+async def test_rejects_a_minute_outside_the_hour(api_client, minute):
+    response = await api_client.put(
+        "/api/v1/notifications/settings",
+        json={"enable_daily_reminder": True, "reminder_hour": 7, "reminder_minute": minute},
+        headers=headers(),
+    )
+
+    assert response.status_code == 422
+
+
+async def test_finds_users_by_time_range_across_an_hour_boundary(session):
+    svc = make_service(session)
+    chosen = {
+        t: uuid.uuid4() for t in [time(6, 54), time(6, 55), time(7, 0), time(7, 5), time(7, 6)]
+    }
+    for t, user_id in chosen.items():
+        await svc.update_settings(
+            user_id=user_id,
+            enable_daily_reminder=True,
+            reminder_hour=t.hour,
+            reminder_minute=t.minute,
+        )
+    switched_off = uuid.uuid4()
+    await svc.update_settings(
+        user_id=switched_off, enable_daily_reminder=False, reminder_hour=7, reminder_minute=0
+    )
+
+    found = await SettingRepository(session).user_ids_wanting_time(
+        start=time(6, 55), end=time(7, 5)
+    )
+
+    assert found == {chosen[time(6, 55)], chosen[time(7, 0)], chosen[time(7, 5)]}
 
 
 @pytest.mark.parametrize("hour", [-1, 24, 99])
@@ -307,7 +354,7 @@ async def test_accepts_both_edges_of_the_day(api_client, hour):
 async def test_device_token_survives_a_settings_write(api_client, session):
     """The web client must not be able to wipe the mobile push token."""
     await make_service(session).update_settings(
-        user_id=OWNER, enable_daily_reminder=True, reminder_hour=20
+        user_id=OWNER, enable_daily_reminder=True, reminder_hour=20, reminder_minute=0
     )
     await session.execute(
         text(

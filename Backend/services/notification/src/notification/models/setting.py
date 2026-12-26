@@ -2,8 +2,8 @@
 
 An absent row means "all defaults" — the service never creates one on read,
 so the account service does not have to seed a row at registration. That is
-why DEFAULT_REMINDER_HOUR lives in Python as well as in the column default:
-the scheduler has to reason about users who have no row at all.
+why the default time lives in Python as well as in the column defaults: the
+scheduler has to reason about users who have no row at all.
 """
 
 from __future__ import annotations
@@ -15,9 +15,10 @@ from sqlalchemy import Boolean, CheckConstraint, Index, SmallInteger, Text, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-# Hour of day (0-23, Asia/Ho_Chi_Minh) a learner is reminded when they have
-# never chosen one.
+# Time of day (Asia/Ho_Chi_Minh) a learner is reminded when they have never
+# chosen one.
 DEFAULT_REMINDER_HOUR = 20
+DEFAULT_REMINDER_MINUTE = 0
 
 
 class NotificationSetting(Base):
@@ -27,9 +28,14 @@ class NotificationSetting(Base):
             "reminder_hour >= 0 AND reminder_hour <= 23",
             name="settings_reminder_hour_check",
         ),
+        CheckConstraint(
+            "reminder_minute >= 0 AND reminder_minute <= 59",
+            name="settings_reminder_minute_check",
+        ),
         Index(
-            "settings_reminder_hour_idx",
+            "settings_reminder_time_idx",
             "reminder_hour",
+            "reminder_minute",
             postgresql_where=text("enable_daily_reminder = true"),
         ),
         {"schema": "notification"},
@@ -39,10 +45,12 @@ class NotificationSetting(Base):
     enable_daily_reminder: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("true")
     )
-    # Local hour the learner wants to be nudged at. Hour precision only: the
-    # scheduler wakes once an hour, so minutes would be stored and ignored.
+    # Local time the learner wants to be nudged at.
     reminder_hour: Mapped[int] = mapped_column(
         SmallInteger, nullable=False, server_default=text("20")
+    )
+    reminder_minute: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, server_default=text("0")
     )
     # Expo push token, written by the mobile app only. The web settings
     # endpoint deliberately cannot touch it.

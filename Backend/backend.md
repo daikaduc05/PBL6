@@ -50,7 +50,7 @@ Six independently deployable services behind a single gateway. Each business ser
 | M5 | `content` | 8002 | Hà | `content_db` | Category & lesson CRUD, difficulty levels, S3 media, full-text search, DRAFT→PENDING→PUBLISHED moderation |
 | M6 | `learning` | 8003 | Hà | `learning_db` | Quizzes, auto-grading, attempt history, favorites, comments, `last-activity` internal API |
 | M4 | `payment` | 8004 | Long | `payment_db` | VNPay/Momo checkout, webhook verification, outbox + relay worker |
-| M2 | `notification` | 8005 | Đạt | `notification_db` | In-app + email notifications, 20:00 study-reminder cron, event consumers, `/lessons/recommended` |
+| M2 | `notification` | 8005 | Đạt | `notification_db` | In-app + email notifications, study-reminder cron (per-user time), event consumers, `/lessons/recommended` |
 
 ### Service boundaries — hard rules
 
@@ -130,7 +130,7 @@ services/account/
 | Migrations | Alembic | One migration history **per service** |
 | Validation | Pydantic v2 + pydantic-settings | All config from env vars, no hardcoded secrets |
 | Messaging | RabbitMQ via `aio-pika` | Topic exchange `pbl6.events`, durable queues, DLQ per consumer |
-| Scheduling | APScheduler (AsyncIOScheduler) | Study reminder 20:00, VIP expiry sweep 00:00, outbox relay every 5s |
+| Scheduling | APScheduler (AsyncIOScheduler) | Study reminder every minute (per-user time, default 20:00), VIP expiry sweep 00:00, outbox relay every 5s |
 | Auth | `python-jose` (JWT) + `passlib[bcrypt]` | Access 15 min, refresh 7 days |
 | Object storage | AWS S3 via `boto3` | Presigned upload URLs; CDN URL returned to the client |
 | Cache / rate limit | Redis | Gateway rate limiting + refresh-token denylist |
@@ -171,7 +171,7 @@ GIN index on `lessons.search_vector`, maintained by a trigger — this is task T
 ### `notification_db` — Đạt
 - `templates` — `id`, `code`, `channel (email\|in_app)`, `subject`, `body_template`
 - `notifications` — `id`, `user_id`, `template_code`, `title`, `body`, `read_at`, `created_at`
-- `notification_settings` — `user_id (pk)`, `study_reminder (bool)`, `email_enabled (bool)`, `reminder_hour (int, default 20)`
+- `notification_settings` — `user_id (pk)`, `study_reminder (bool)`, `email_enabled (bool)`, `reminder_hour (int, default 20)`, `reminder_minute (int, default 0)`
 
 ---
 

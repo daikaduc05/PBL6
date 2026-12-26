@@ -96,9 +96,14 @@ class NotificationService:
         return await self._settings.get(user_id)
 
     async def update_settings(
-        self, *, user_id: uuid.UUID, enable_daily_reminder: bool, reminder_hour: int
+        self,
+        *,
+        user_id: uuid.UUID,
+        enable_daily_reminder: bool,
+        reminder_hour: int,
+        reminder_minute: int,
     ) -> NotificationSetting:
-        """Set whether, and at what hour, the daily reminder arrives.
+        """Set whether, and at what time, the daily reminder arrives.
 
         Scope of the switch: it silences the **daily study reminder** on both
         channels. Transactional notifications — payment succeeded, VIP expired,
@@ -110,4 +115,5 @@ class NotificationService:
             user_id=user_id,
             enable_daily_reminder=enable_daily_reminder,
             reminder_hour=reminder_hour,
+            reminder_minute=reminder_minute,
         )

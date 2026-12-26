@@ -266,7 +266,7 @@ export function useNotificationSettings() {
 export function useUpdateNotificationSettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { enable_daily_reminder: boolean; reminder_hour: number }) =>
+    mutationFn: (body: { enable_daily_reminder: boolean; reminder_hour: number; reminder_minute: number }) =>
       api.put<NotificationSettings>("/api/notifications/settings", body),
     onSuccess: (s) => qc.setQueryData(["notification-settings"], s),
   });

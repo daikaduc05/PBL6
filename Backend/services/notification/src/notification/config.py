@@ -10,9 +10,9 @@ class NotificationSettings(BaseServiceSettings):
     ones only M2 needs."""
 
     # --- Study reminder (T14, function 8.1) ---
-    # There is no global reminder hour: each learner stores their own in
-    # notification.settings. The scheduler wakes hourly and serves whoever
-    # asked for the hour that just started.
+    # There is no global reminder time: each learner stores their own in
+    # notification.settings. The scheduler wakes every minute and serves
+    # whoever's time has just come.
     reminder_cron_enabled: bool = True
     reminder_timezone: str = "Asia/Ho_Chi_Minh"
 
