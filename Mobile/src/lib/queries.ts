@@ -71,11 +71,22 @@ export function useLessons(filter: LessonFilter) {
     // page, so a full page is the only reliable "there may be more" signal.
     getNextPageParam: (last) => (last.items.length >= PAGE_SIZE ? last.page + 1 : undefined),
     // It also lists DRAFT/PENDING/REJECTED lessons to everyone; students
-    // should only ever see published ones.
-    select: (data) => ({
-      ...data,
-      pages: data.pages.map((pg) => ({ ...pg, items: pg.items.filter((l) => l.status === "published") })),
-    }),
+    // should only ever see published ones. Older servers sort by created_at
+    // alone, so a lesson can come back on two pages: keep its first copy.
+    select: (data) => {
+      const seen = new Set<string>();
+      return {
+        ...data,
+        pages: data.pages.map((pg) => ({
+          ...pg,
+          items: pg.items.filter((l) => {
+            if (l.status !== "published" || seen.has(l.id)) return false;
+            seen.add(l.id);
+            return true;
+          }),
+        })),
+      };
+    },
     staleTime: 60 * 1000,
   });
 }
