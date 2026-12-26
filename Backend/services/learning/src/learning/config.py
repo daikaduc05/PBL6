@@ -4,7 +4,10 @@ from pbl6_common.config import BaseServiceSettings
 
 
 class LearningSettings(BaseServiceSettings):
-    """Learning service reads the same env vars as every service, no extras."""
+    """Learning service reads the shared env vars, plus where Content lives:
+    quizzes ask Content whether their lesson is published and VIP-only."""
+
+    content_service_url: str = "http://localhost:8002"
 
 
 @lru_cache

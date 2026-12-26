@@ -100,3 +100,18 @@ async def test_published_detail_is_public(lessons):
     by_status, _ = lessons
     resp = await _get(f"/api/v1/lessons/{by_status[LessonStatus.PUBLISHED].id}")
     assert resp.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_internal_lesson_access_returns_status_and_access(lessons):
+    by_status, _ = lessons
+    draft = by_status[LessonStatus.DRAFT]
+    resp = await _get(f"/internal/content/lessons/{draft.id}")
+    assert resp.status_code == 200
+    assert resp.json() == {"id": str(draft.id), "status": "draft", "access": "public"}
+
+
+@pytest.mark.asyncio
+async def test_internal_lesson_access_404_for_unknown_lesson(lessons):
+    resp = await _get(f"/internal/content/lessons/{uuid.uuid4()}")
+    assert resp.status_code == 404

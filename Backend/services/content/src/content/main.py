@@ -57,6 +57,7 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestIdMiddleware)
     register_exception_handlers(app)
 
+    from content.api.internal import router as internal_router
     from content.api.v1.categories import router as categories_router
     from content.api.v1.lessons import router as lessons_router
     from content.api.v1.media import router as media_router
@@ -64,6 +65,7 @@ def create_app() -> FastAPI:
     app.include_router(categories_router, prefix="/api/v1")
     app.include_router(lessons_router, prefix="/api/v1")
     app.include_router(media_router, prefix="/api/v1")
+    app.include_router(internal_router)
 
     @app.get("/", include_in_schema=False)
     async def root():

@@ -182,6 +182,8 @@ services:
       - ENV=production
       - DATABASE_URL=postgresql+asyncpg://pbl6_learning:${LEARNING_DB_PASSWORD}@learning-db:5432/learning
       - REDIS_URL=redis://redis:6379/0
+      # Quizzes ask Content whether their lesson is published and VIP-only.
+      - CONTENT_SERVICE_URL=http://content-service:8002
       - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET must be set in production}
       - ENFORCE_INTERNAL_SECRET=true
     depends_on:
