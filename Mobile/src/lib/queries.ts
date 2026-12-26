@@ -1,6 +1,7 @@
 // Data hooks — same endpoints and query keys as Frontend/src/hooks/*.
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, refreshSession } from "@/lib/api";
+import { isPaid, type PendingPayment } from "@/lib/pending-payment";
 import type {
   AnswerSubmit,
   CategoryTree,
@@ -180,24 +181,25 @@ export function useCheckout() {
   });
 }
 
-/** Polls /users/me while waiting for the SePay webhook to flip is_vip
- * (webhook -> outbox -> RabbitMQ -> account). Once VIP, refreshes the token
- * pair so the JWT's `tier` claim becomes "vip" and VIP lessons unlock. */
-export function useVipWatch(enabled: boolean) {
+/** Polls /users/me while waiting for the SePay webhook to grant VIP
+ * (webhook -> outbox -> RabbitMQ -> account). Paid means vip_expired_at moved,
+ * so a renewal by a user who is already VIP counts too. Once paid, refreshes
+ * the token pair so the JWT's `tier` claim becomes "vip" and VIP lessons unlock. */
+export function useVipWatch(pending: PendingPayment | null) {
   const qc = useQueryClient();
   return useQuery({
-    queryKey: ["profile", "vip-watch"],
+    queryKey: ["profile", "vip-watch", pending?.tx.transaction_id],
     queryFn: async () => {
       const p = await api.get<UserProfile>("/api/users/me");
-      if (p.is_vip) {
+      if (pending && isPaid(p, pending)) {
         await refreshSession();
         qc.setQueryData(["profile"], p);
         qc.invalidateQueries({ queryKey: ["lesson"] });
       }
       return p;
     },
-    enabled,
-    refetchInterval: (q) => (q.state.data?.is_vip ? false : 3000),
+    enabled: Boolean(pending && !pending.paid),
+    refetchInterval: (q) => (pending && isPaid(q.state.data, pending) ? false : 3000),
   });
 }
 

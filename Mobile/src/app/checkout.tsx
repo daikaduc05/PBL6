@@ -4,11 +4,14 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import * as React from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { BankAppPicker, SaveQrButton } from "@/components/bank-pay";
+import { Float, Plop, Pop } from "@/components/motion";
 import { Banner, Button, Card, Page, styles as ui } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
-import { useCheckout, useProfile, useVipWatch } from "@/lib/queries";
+import { setPendingPayment, usePendingPayment } from "@/lib/pending-payment";
+import { useCheckout, useProfile } from "@/lib/queries";
 import { colors, fonts, formatVnd, radius, shadow, space } from "@/lib/theme";
-import { PLAN, type CheckoutResponse } from "@/types/api";
+import { PLAN } from "@/types/api";
 
 // Same list as VIP_PERKS in Frontend/src/types/api.ts.
 const VIP_PERKS = ["Không giới hạn bài học VIP", "Không quảng cáo", "Hỗ trợ ưu tiên", "Huy hiệu VIP trên hồ sơ"];
@@ -40,19 +43,24 @@ function CopyRow({ label, value }: { label: string; value: string }) {
 export default function CheckoutScreen() {
   const profile = useProfile();
   const checkout = useCheckout();
-  const [tx, setTx] = React.useState<CheckoutResponse | null>(null);
+  // The order lives on the device, not in this screen: the user leaves for a
+  // banking app, and Android may kill the app before the payment lands.
+  // PaymentWatcher in the root layout polls for it and marks it paid.
+  const pending = usePendingPayment(profile.data?.id);
+  const tx = pending?.tx ?? null;
   const [error, setError] = React.useState<string | null>(null);
-  // A VIP renewing already has is_vip=true, so only watch for the flip when
-  // the account was not VIP at the moment the payment code was created.
-  const [awaitVip, setAwaitVip] = React.useState(false);
-  const watch = useVipWatch(Boolean(tx) && awaitVip);
-  const done = Boolean(tx) && awaitVip && watch.data?.is_vip;
+  const done = Boolean(pending?.paid);
 
   async function start() {
     setError(null);
+    const me = profile.data;
+    if (!me) {
+      setError("Chưa tải được thông tin tài khoản, vui lòng thử lại.");
+      return;
+    }
     try {
-      setAwaitVip(profile.data?.is_vip === false);
-      setTx(await checkout.mutateAsync(PLAN.code));
+      const order = await checkout.mutateAsync(PLAN.code);
+      await setPendingPayment({ tx: order, userId: me.id, vipBefore: me.vip_expired_at, createdAt: Date.now() });
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -62,27 +70,38 @@ export default function CheckoutScreen() {
     return (
       <Page>
         <ScrollView style={ui.screen} contentContainerStyle={[ui.content, { flexGrow: 1, justifyContent: "center" }]}>
-          <Card style={{ alignItems: "center", gap: space(3) }}>
-            <View
-              style={[
-                {
-                  width: 88,
-                  height: 88,
-                  borderRadius: radius.xl,
-                  backgroundColor: colors.success,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  transform: [{ rotate: "-6deg" }],
-                },
-                shadow.fill,
-              ]}
-            >
-              <Ionicons name="checkmark" size={52} color="#fff" />
-            </View>
-            <Text style={ui.h2}>Nâng cấp VIP thành công!</Text>
-            <Text style={[ui.body, { textAlign: "center" }]}>Toàn bộ bài học VIP đã được mở khoá cho bạn.</Text>
-            <Button title="Bắt đầu học" onPress={() => router.replace("/")} style={{ alignSelf: "stretch" }} />
-          </Card>
+          <Plop>
+            <Card style={{ alignItems: "center", gap: space(3) }}>
+              <Pop>
+                <View
+                  style={[
+                    {
+                      width: 88,
+                      height: 88,
+                      borderRadius: radius.xl,
+                      backgroundColor: colors.success,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      transform: [{ rotate: "-6deg" }],
+                    },
+                    shadow.fill,
+                  ]}
+                >
+                  <Ionicons name="checkmark" size={52} color="#fff" />
+                </View>
+            </Pop>
+              <Text style={ui.h2}>Nâng cấp VIP thành công!</Text>
+              <Text style={[ui.body, { textAlign: "center" }]}>Toàn bộ bài học VIP đã được mở khoá cho bạn.</Text>
+              <Button
+                title="Bắt đầu học"
+                onPress={() => {
+                  void setPendingPayment(null);
+                  router.replace("/");
+                }}
+                style={{ alignSelf: "stretch" }}
+              />
+            </Card>
+          </Plop>
         </ScrollView>
       </Page>
     );
@@ -92,7 +111,7 @@ export default function CheckoutScreen() {
     <Page>
       <ScrollView style={ui.screen} contentContainerStyle={ui.content}>
         {/* The reward colour owns the plan piece, as on the web checkout. */}
-        <View
+        <Plop
           style={[
             {
               borderRadius: radius.xl,
@@ -115,7 +134,8 @@ export default function CheckoutScreen() {
               backgroundColor: "rgba(255,255,255,0.3)",
             }}
           />
-          <View
+          <Float
+            rotate={-8}
             style={[
               {
                 width: 72,
@@ -124,13 +144,12 @@ export default function CheckoutScreen() {
                 backgroundColor: colors.surface,
                 alignItems: "center",
                 justifyContent: "center",
-                transform: [{ rotate: "-8deg" }],
               },
               shadow.md,
             ]}
           >
             <Ionicons name="trophy" size={38} color={colors.warning} />
-          </View>
+          </Float>
           <Text style={[ui.h2, { color: colors.secondaryForeground }]}>{PLAN.name}</Text>
           <Text
             style={{ fontFamily: fonts.displayHeavy, fontSize: 40, lineHeight: 46, color: colors.secondaryForeground }}
@@ -167,41 +186,48 @@ export default function CheckoutScreen() {
               </View>
             ))}
           </View>
-        </View>
+        </Plop>
 
         {error ? <Banner tone="error" text={error} /> : null}
 
         {!tx ? (
-          <Button title="Tạo mã thanh toán" icon="qr-code" size="lg" onPress={start} loading={checkout.isPending} />
+          <Button
+            title="Tạo mã thanh toán"
+            icon="qr-code"
+            size="lg"
+            onPress={start}
+            loading={checkout.isPending || profile.isLoading}
+          />
         ) : (
-          <Card style={{ alignItems: "center", gap: space(3) }}>
-            <Text style={ui.h3}>Quét mã VietQR bằng ứng dụng ngân hàng</Text>
-            <Image
-              source={{ uri: tx.qr_code_url }}
-              contentFit="contain"
-              style={{ width: 260, height: 260, borderRadius: radius.md, backgroundColor: "#fff" }}
-            />
-            <View style={{ alignSelf: "stretch" }}>
-              <CopyRow label="Số tiền" value={formatVnd(tx.amount)} />
-              <CopyRow label="Ngân hàng" value={tx.bank_code} />
-              <CopyRow label="Số tài khoản" value={tx.bank_account_number} />
-              <CopyRow label="Nội dung CK" value={tx.transfer_content} />
-            </View>
-            <Banner
-              tone="info"
-              text="Giữ nguyên nội dung chuyển khoản để hệ thống tự nhận diện giao dịch. Chạm vào từng dòng để sao chép."
-            />
-            {awaitVip ? (
+          <Plop>
+            <Card style={{ alignItems: "center", gap: space(3) }}>
+              <Text style={ui.h3}>Quét mã VietQR bằng ứng dụng ngân hàng</Text>
+              <Image
+                source={{ uri: tx.qr_code_url }}
+                contentFit="contain"
+                style={{ width: 260, height: 260, borderRadius: radius.md, backgroundColor: "#fff" }}
+              />
+              <SaveQrButton tx={tx} />
+              <View style={{ alignSelf: "stretch" }}>
+                <CopyRow label="Số tiền" value={formatVnd(tx.amount)} />
+                <CopyRow label="Ngân hàng" value={tx.bank_code} />
+                <CopyRow label="Số tài khoản" value={tx.bank_account_number} />
+                <CopyRow label="Nội dung CK" value={tx.transfer_content} />
+              </View>
+              <Banner
+                tone="info"
+                text="Giữ nguyên nội dung chuyển khoản để hệ thống tự nhận diện giao dịch. Chạm vào từng dòng để sao chép."
+              />
+              <BankAppPicker tx={tx} />
               <View style={{ flexDirection: "row", alignItems: "center", gap: space(2) }}>
                 <ActivityIndicator color={colors.primary} />
-                <Text style={ui.muted}>Đang chờ xác nhận thanh toán...</Text>
+                <Text style={[ui.muted, { flex: 1 }]}>
+                  Đang chờ xác nhận thanh toán. Bạn có thể rời app để chuyển khoản, VIP sẽ được cộng thêm{" "}
+                  {PLAN.duration_days} ngày trong ít phút.
+                </Text>
               </View>
-            ) : (
-              <Text style={[ui.muted, { textAlign: "center" }]}>
-                Sau khi chuyển khoản, thời hạn VIP sẽ được cộng thêm {PLAN.duration_days} ngày trong ít phút.
-              </Text>
-            )}
-          </Card>
+            </Card>
+          </Plop>
         )}
       </ScrollView>
     </Page>
