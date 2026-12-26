@@ -1,0 +1,778 @@
+/* Copied from Design/tokens.css (its own header allows either importing
+   across folders or copying — importing breaks Tailwind's `@import
+   "tailwindcss"` resolution, since that nested import resolves relative to
+   Design/, which has no node_modules/tailwindcss of its own). Design system
+   source of truth stays Design/tokens.css — keep the token block (from
+   `:root` to the end of the `@utility text-*` scale) byte-for-byte identical
+   to it; see Design/design-system.md §11 for the sync rule. */
+
+@import "tailwindcss";
+
+/* ==== TOKENS (sync with Design/tokens.css) ==== */
+
+/* Cut-paper world: every surface is a piece of coloured construction
+   paper, cut with scissors and laid (sometimes taped) on a page of a
+   Vietnamese ô ly school notebook. Violet paper carries the shell and primary actions; sunshine
+   yellow is reserved for VIP / reward; mint, tangerine and bubblegum are
+   the level and state papers. (The --clay-* names are kept so components
+   don't churn; read them as "paper colours".) */
+:root {
+  /* Brand */
+  --primary: #6247e0;
+  --primary-hover: #5338cc;
+  --primary-deep: #3f2aa8; /* pressed / the sheet's shadowed underlayer */
+  --primary-foreground: #ffffff;
+
+  --secondary: #ffc93c; /* VIP / reward accent — not a generic CTA color */
+  --secondary-foreground: #3a2800;
+  --secondary-soft: #ffe08a; /* light end of the VIP gradient */
+
+  /* Level & play papers (lesson levels, categories, charts) */
+  --clay-mint: #2fb894;
+  --clay-tangerine: #f9813a;
+  --clay-bubblegum: #f26aa5;
+  --clay-sky: #3f9be8;
+
+  /* Semantic */
+  --success: #11865f;
+  --success-foreground: #ffffff;
+  --danger: #d6343d;
+  --danger-foreground: #ffffff;
+  --warning: #b86200;
+  --warning-foreground: #ffffff;
+  --info: #1f6fc4;
+  --info-foreground: #ffffff;
+
+  /* Surfaces */
+  --background: #fbf8f0; /* a page of the ô ly notebook */
+  --surface: #fffcf5; /* a fresh sheet */
+  --surface-2: #f2eadb;
+  --muted: #f2eadb;
+  --muted-foreground: #6a5f52;
+  --accent: #fffcf5;
+  --accent-foreground: #262036;
+  --border: #e3d7c2;
+  --text: #262036;
+  --text-muted: #6a5f52;
+  --ring: #6247e0;
+  --ring-offset: #fbf8f0;
+
+  /* Vở ô ly rules: violet like a Vietnamese school notebook, plus its red margin */
+  --rule-fine: rgb(98 71 224 / 0.1);
+  --rule-square: rgb(98 71 224 / 0.24);
+  --rule-margin: rgb(226 74 96 / 0.5);
+}
+
+.dark {
+  --primary: #9b85ff;
+  --primary-hover: #b3a2ff;
+  --primary-deep: #7a63e8;
+  --primary-foreground: #140f33;
+
+  --secondary: #ffd25e;
+  --secondary-foreground: #2e2000;
+  --secondary-soft: #ffe7a3;
+
+  --clay-mint: #4fd8b5;
+  --clay-tangerine: #ffa266;
+  --clay-bubblegum: #ff8cc0;
+  --clay-sky: #6bbcff;
+
+  --success: #4ade9f;
+  --success-foreground: #052e1c;
+  --danger: #ff7a80;
+  --danger-foreground: #3d0a0d;
+  --warning: #ffb547;
+  --warning-foreground: #3a2000;
+  --info: #6bb6ff;
+  --info-foreground: #06223f;
+
+  --background: #1c1814; /* dark kraft board */
+  --surface: #28221c;
+  --surface-2: #342c24;
+  --muted: #342c24;
+  --muted-foreground: #bdb09c;
+  --accent: #342c24;
+  --accent-foreground: #f6efe2;
+  --border: #4a3e31;
+  --text: #f6efe2;
+  --text-muted: #bdb09c;
+  --ring: #9b85ff;
+  --ring-offset: #1c1814;
+
+  --rule-fine: rgb(180 165 255 / 0.07);
+  --rule-square: rgb(180 165 255 / 0.16);
+  --rule-margin: rgb(255 120 140 / 0.35);
+}
+
+/* Registers the CSS variables above as Tailwind v4 theme values, so
+   `bg-primary`, `text-text-muted`, `border-border`, `ring-ring`, etc. exist
+   as utilities and flip automatically when the `.dark` class is applied. */
+@theme inline {
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-deep: var(--primary-deep);
+  --color-primary-foreground: var(--primary-foreground);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-soft: var(--secondary-soft);
+
+  --color-clay-mint: var(--clay-mint);
+  --color-clay-tangerine: var(--clay-tangerine);
+  --color-clay-bubblegum: var(--clay-bubblegum);
+  --color-clay-sky: var(--clay-sky);
+
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-ring: var(--ring);
+  --color-ring-offset: var(--ring-offset);
+
+  /* Scissor-cut corners: just softened, never pillowy. Overrides
+     Tailwind's default scale. */
+  --radius-sm: 5px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-full: 9999px;
+
+  /* Paper elevation: a sheet lying on the table casts a crisp contact
+     shadow at its edge and a soft, warm one below — no rim light, paper
+     is flat. Higher sheets sit further off the table. */
+  --shadow-sm: 0 1px 1px rgb(70 45 20 / 0.1), 0 3px 7px -2px rgb(70 45 20 / 0.2);
+  --shadow-md: 0 1px 1px rgb(70 45 20 / 0.1), 0 9px 18px -7px rgb(70 45 20 / 0.3);
+  --shadow-lg: 0 2px 2px rgb(70 45 20 / 0.1), 0 22px 40px -16px rgb(70 45 20 / 0.42);
+  --shadow-primary: 0 2px 0 rgb(40 20 110 / 0.28), 0 12px 22px -10px rgb(70 45 20 / 0.4);
+
+  /* Z-Index */
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-backdrop: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+
+  /* Animation & Transition */
+  --duration-fast: 150ms;
+  --duration-normal: 300ms;
+  --duration-slow: 500ms;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-squish: cubic-bezier(0.5, 1.8, 0.4, 0.8);
+  /* Real springs (damped oscillator sampled into linear()), so a piece
+     overshoots and settles in one continuous motion instead of easing to
+     a stop at every keyframe. */
+  --ease-clay: linear(
+    0,
+    0.057,
+    0.199,
+    0.385,
+    0.581,
+    0.763,
+    0.915,
+    1.031,
+    1.108,
+    1.15,
+    1.163,
+    1.154,
+    1.132,
+    1.102,
+    1.07,
+    1.04,
+    1.015,
+    0.996,
+    0.983,
+    0.976,
+    0.973,
+    0.975,
+    0.978,
+    0.983,
+    0.988,
+    0.993,
+    0.997,
+    1.001,
+    1.003,
+    1.004,
+    1.004,
+    1.003,
+    1.002,
+    1.001,
+    1
+  );
+  --ease-bounce-clay: linear(
+    0,
+    0.087,
+    0.3,
+    0.567,
+    0.829,
+    1.044,
+    1.19,
+    1.263,
+    1.272,
+    1.233,
+    1.167,
+    1.092,
+    1.024,
+    0.971,
+    0.938,
+    0.925,
+    0.928,
+    0.942,
+    0.961,
+    0.982,
+    0.999,
+    1.012,
+    1.019,
+    1.021,
+    1.019,
+    1.014,
+    1.009,
+    1.003,
+    0.999,
+    0.996,
+    0.994,
+    0.995,
+    0.997,
+    0.999,
+    1
+  );
+
+  --font-sans: var(--font-nunito), "Nunito", system-ui, sans-serif;
+  --font-display: var(--font-baloo), "Baloo 2", var(--font-nunito), system-ui, sans-serif;
+}
+
+/* Typography scale (design-system.md §3) as reusable utilities, e.g.
+   className="text-h1". Display and headings are set in the round display
+   face (it reads like letters cut from paper); body sizes in the reading
+   face. Big on purpose: the page reads at arm's length on a phone. */
+@utility text-display {
+  font-family: var(--font-display);
+  font-size: clamp(40px, 6vw, 64px);
+  line-height: 1.02;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+@utility text-h1 {
+  font-family: var(--font-display);
+  font-size: clamp(32px, 4.2vw, 44px);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+@utility text-h2 {
+  font-family: var(--font-display);
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+@utility text-h3 {
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+}
+@utility text-body-lg {
+  font-size: 19px;
+  line-height: 31px;
+  font-weight: 500;
+}
+@utility text-body {
+  font-size: 17px;
+  line-height: 26px;
+  font-weight: 500;
+}
+@utility text-body-sm {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+}
+@utility text-caption {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+}
+
+/* ==== END TOKENS ==== */
+
+* {
+  border-color: var(--border);
+}
+
+body {
+  min-height: 100svh;
+  background-color: var(--background);
+  /* Vở ô ly: big 32px squares ruled on both axes, each split into four
+     writing lines by finer violet rules, with the red margin line down
+     the left like a school notebook page. The page scrolls with it. */
+  background-image:
+    linear-gradient(
+      to right,
+      transparent 0 var(--margin-x),
+      var(--rule-margin) var(--margin-x) calc(var(--margin-x) + 2px),
+      transparent calc(var(--margin-x) + 2px)
+    ),
+    linear-gradient(to right, var(--rule-square) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--rule-square) 1px, transparent 1px),
+    repeating-linear-gradient(to bottom, transparent 0 7px, var(--rule-fine) 7px 8px);
+  background-size:
+    100% 100%,
+    32px 32px,
+    32px 32px,
+    100% 32px;
+  background-repeat: no-repeat, repeat, repeat, repeat;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* The notebook's red margin only where the page has room for it; on
+   narrow screens it would run through the text. */
+@media (max-width: 1279px) {
+  body {
+    --margin-x: -8px;
+  }
+}
+@media (min-width: 1280px) {
+  body {
+    /* just left of the centred 72rem content column */
+    --margin-x: max(24px, calc((100% - 72rem) / 2 - 20px));
+  }
+}
+
+/* ---- Browser surfaces: themed from the palette instead of defaults ---- */
+::selection {
+  background-color: color-mix(in srgb, var(--secondary) 55%, transparent);
+  color: var(--text);
+}
+
+html {
+  scrollbar-color: color-mix(in srgb, var(--primary) 35%, transparent) transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input,
+textarea {
+  caret-color: var(--primary);
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+/* Numbers that change or line up (scores, counters, prices, timers). */
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Paper pieces --------------------------------------------------- */
+
+/* A pressable paper piece: on hover it lifts off the table and turns a
+   hair, as if picked up by a corner; on press it lies flat again. Paper
+   doesn't squash, so nothing scales. Buttons, chips, quiz answers and
+   lesson cards all share this one response. */
+@utility clay-press {
+  transition:
+    transform 320ms var(--ease-spring),
+    box-shadow 240ms var(--ease-out-expo),
+    background-color 150ms ease-out,
+    color 150ms ease-out,
+    border-color 150ms ease-out;
+  &:hover:not(:disabled):not([aria-disabled="true"]) {
+    transform: translateY(-3px) rotate(-0.6deg);
+  }
+  &:active:not(:disabled):not([aria-disabled="true"]) {
+    transform: translateY(1px);
+    transition-duration: 70ms;
+  }
+}
+
+/* A piece of coloured paper (button/chip/tile fill): a crisp contact edge
+   and a soft shadow on the table; pressed, it lies flat. */
+@utility clay-fill {
+  box-shadow:
+    0 1.5px 0 rgb(40 25 10 / 0.16),
+    0 7px 12px -6px rgb(70 45 20 / 0.45);
+  &:active:not(:disabled) {
+    box-shadow:
+      0 0.5px 0 rgb(40 25 10 / 0.16),
+      0 2px 4px -2px rgb(70 45 20 / 0.4);
+  }
+}
+
+/* A scissor-cut bottom edge for a full-width paper bar (the header): the
+   bar's own colour continues a few pixels down in a slightly uneven cut. */
+@utility paper-cut-b {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -7px;
+    height: 8px;
+    background: inherit;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 8' preserveAspectRatio='none'%3E%3Cpath d='M0 0H300V3L288 5L271 2.5L252 6L236 3L214 5.5L197 2L176 6.5L158 3.5L140 5L119 2L101 6L84 3L63 5.5L45 2.5L27 6L12 3L0 5Z'/%3E%3C/svg%3E")
+      0 0 / 300px 8px repeat-x;
+    pointer-events: none;
+  }
+}
+
+/* A strip of translucent paper tape holding the piece to the table. Put
+   it on pieces that don't clip their overflow. */
+@utility tape {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    top: -11px;
+    left: 50%;
+    width: 88px;
+    height: 24px;
+    translate: -50% 0;
+    rotate: var(--tape-r, -3deg);
+    background: rgb(255 246 214 / 0.78);
+    box-shadow: 0 1px 2px rgb(70 45 20 / 0.18);
+    /* torn ends */
+    clip-path: polygon(0 8%, 4% 0, 96% 6%, 100% 0, 97% 50%, 100% 100%, 3% 94%, 0 100%, 3% 50%);
+    pointer-events: none;
+  }
+}
+
+/* ---- Motion (design-system.md §7) ---- */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+/* A sheet laid down on the table: it drops the last few millimetres,
+   turning slightly, and settles flat. */
+@keyframes plop {
+  from {
+    transform: translateY(-16px) rotate(-4deg) scale(1.03);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes wiggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-8deg);
+  }
+  75% {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+/* A clay crumb flung out from the centre (quiz pass burst). */
+@keyframes crumb {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.3);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate(var(--x), var(--y)) scale(1);
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+
+@keyframes slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--r, 0deg));
+  }
+  50% {
+    transform: translateY(-10px) rotate(var(--r, 0deg));
+  }
+}
+
+@utility animate-fade-in {
+  animation: fade-in 200ms var(--ease-out-expo) both;
+}
+@utility animate-rise-in {
+  animation: rise-in 280ms var(--ease-out-expo) both;
+}
+@utility animate-plop {
+  animation:
+    plop 760ms var(--ease-clay) both,
+    fade-in 240ms ease-out both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+@utility animate-pop {
+  animation: pop 640ms var(--ease-bounce-clay) both;
+}
+@utility animate-wiggle {
+  animation: wiggle 420ms ease-in-out;
+}
+@utility animate-shake {
+  animation: shake 360ms ease-in-out;
+}
+@utility animate-toast-in {
+  animation: slide-in-right 320ms var(--ease-spring) both;
+}
+@utility animate-slide-next {
+  animation: slide-in-right 360ms var(--ease-out-expo) both;
+}
+@utility animate-slide-prev {
+  animation: slide-in-left 360ms var(--ease-out-expo) both;
+}
+@utility animate-float {
+  animation: float 5s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* ---- Scroll-triggered scenes (landing) ------------------------------
+   A Scene (components/landing/scene.tsx) is "armed" once JS runs and
+   motion is allowed; its .fx pieces then wait off-stage until the scene
+   scrolls into view ([data-inview]) and play their entrance, one after
+   another by --i. When the scene drops back below the viewport it is
+   re-armed, so scrolling down to it again replays the show. Without JS
+   or with reduced motion nothing is armed and everything simply shows. */
+/* Paper entrances: sheets slide in across the table, drop onto it, or
+   stand up like the flaps of a pop-up book. Nothing squashes; the spring
+   gives the light paper flutter as it settles. */
+@keyframes fly-up {
+  from {
+    opacity: 0;
+    transform: translateY(150px) rotate(-10deg);
+  }
+}
+@keyframes fly-left {
+  from {
+    opacity: 0;
+    transform: translateX(-280px) rotate(-16deg);
+  }
+}
+@keyframes fly-right {
+  from {
+    opacity: 0;
+    transform: translateX(280px) rotate(16deg);
+  }
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-220px) rotate(9deg);
+  }
+}
+/* A pop-up-book flap: lies flat, then stands up on its bottom fold. */
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: perspective(700px) rotateX(-92deg);
+  }
+}
+@keyframes slam {
+  from {
+    opacity: 0;
+    transform: translateY(-70px) rotate(12deg) scale(1.12);
+  }
+}
+@keyframes path-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes header-lift {
+  to {
+    box-shadow: 0 10px 24px -12px rgb(40 20 120 / 0.55);
+  }
+}
+
+[data-armed]:not([data-inview]) .fx {
+  opacity: 0;
+}
+[data-armed]:not([data-inview]) .fx-draw {
+  stroke-dashoffset: 1;
+}
+[data-inview] .fx {
+  transform-origin: 50% 100%;
+  animation-name: var(--fx, fly-up), fade-in;
+  animation-duration: 1100ms, 260ms;
+  animation-timing-function: var(--ease-bounce-clay), ease-out;
+  animation-fill-mode: both;
+  animation-delay: calc(var(--i, 0) * 110ms);
+}
+[data-inview] .fx-draw {
+  animation: path-draw 1500ms var(--ease-out-expo) 250ms both;
+}
+
+/* Reduced motion still gets the show, in a gentle form: pieces fade and
+   rise a little, one after another, with no spinning, flying or bounce.
+   (The global reduced-motion rule below would otherwise cut every
+   animation to 1ms, which reads as "nothing happens".) */
+@keyframes soft-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-inview] .fx {
+    animation-name: soft-rise !important;
+    animation-duration: 600ms !important;
+    animation-timing-function: var(--ease-out-expo) !important;
+    animation-delay: calc(var(--i, 0) * 70ms) !important;
+    animation-iteration-count: 1 !important;
+  }
+  [data-inview] .fx-draw {
+    animation-duration: 900ms !important;
+    animation-delay: 0ms !important;
+  }
+}
+
+/* Lesson belt: one row of lesson cards that glides to its far end and back,
+   endlessly. The track is as wide as its cards; the viewport is a size
+   container, so `100cqw - 100%` is exactly how far the track can travel
+   (0 when everything already fits). It pauses under the pointer or keyboard
+   focus so a card can be read and clicked, and while its scene is off screen.
+   Under reduced motion it still glides, only slower (the student who asked
+   for it has the OS setting on), and the global 1ms rule is overridden. */
+.belt {
+  container-type: inline-size;
+  overflow: hidden;
+  padding-block: 20px 36px;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 40px,
+    #000 calc(100% - 40px),
+    transparent
+  );
+}
+.belt-track {
+  display: flex;
+  gap: 24px;
+  width: max-content;
+  padding-inline: 40px;
+  animation: belt-glide var(--belt-dur, 40s) ease-in-out infinite alternate;
+}
+.belt:hover .belt-track,
+.belt:focus-within .belt-track,
+[data-armed]:not([data-inview]) .belt-track {
+  animation-play-state: paused;
+}
+@keyframes belt-glide {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(min(0px, calc(100cqw - 100%)));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .belt .belt-track {
+    animation-duration: calc(var(--belt-dur, 40s) * 1.6) !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .header-lift {
+      animation: header-lift linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 64px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

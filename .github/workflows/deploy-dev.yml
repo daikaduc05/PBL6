@@ -1,0 +1,46 @@
+name: Deploy (develop)
+
+# CI/CD for the dev server. Every push to develop runs the full Backend and
+# Frontend CI; when both pass, the self-hosted runner on the dev server builds
+# the images and redeploys docker-compose.prod.yml there (deploy/deploy-dev.sh).
+#
+# Backend/Frontend CI no longer run on their own for pushes to develop: they
+# run here instead, so one push is checked once and deploys only when green.
+# Pull requests still run them as before.
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+# Deploys run one at a time, in order; a newer push waits rather than cancels
+# a deploy that is halfway through a migration.
+concurrency:
+  group: deploy-develop
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backend-ci:
+    name: Backend CI
+    uses: ./.github/workflows/backend-ci.yml
+
+  frontend-ci:
+    name: Frontend CI
+    uses: ./.github/workflows/frontend-ci.yml
+
+  deploy:
+    name: Deploy to dev server
+    needs: [backend-ci, frontend-ci]
+    # The repository is public: only ever run on this repository's own
+    # develop branch, never for a fork.
+    if: github.repository == 'daikaduc05/PBL6' && github.ref == 'refs/heads/develop'
+    runs-on: [self-hosted, pbl6-dev]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy
+        run: ./deploy/deploy-dev.sh

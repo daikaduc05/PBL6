@@ -45,7 +45,7 @@ Six independently deployable services behind a single gateway. Each business ser
 
 | Code | Service | Port | Owner | Database | Responsibility |
 |---|---|---|---|---|---|
-| M1 | `gateway` | 8000 | Đức | — (stateless) | Routing, JWT verification, RBAC pre-check, rate limiting, security headers, admin statistics fan-out |
+| M1 | `gateway` | 8000 | Đức | — (stateless) | Routing, JWT verification, RBAC pre-check, rate limiting, security headers, admin statistics fan-out — see [services/gateway/README.md](services/gateway/README.md) |
 | M3 | `account` | 8001 | Long | `account_db` | Register / login / refresh, RBAC, student & editor management, VIP lifecycle, search |
 | M5 | `content` | 8002 | Hà | `content_db` | Category & lesson CRUD, difficulty levels, S3 media, full-text search, DRAFT→PENDING→PUBLISHED moderation |
 | M6 | `learning` | 8003 | Hà | `learning_db` | Quizzes, auto-grading, attempt history, favorites, comments, `last-activity` internal API |
@@ -266,8 +266,8 @@ POST   /api/v1/quizzes/{id}/submit        authenticated  returns score immediate
 GET    /api/v1/me/attempts                authenticated
 GET    /internal/learning/last-activity   internal only
 
-POST   /api/v1/payments/checkout          authenticated  -> { redirect_url }
-POST   /api/v1/payments/webhook/{provider} public        signature-verified
+POST   /api/v1/payments/checkout          authenticated  -> VietQR code + transfer content (SePay)
+POST   /api/v1/payments/webhook/sepay     public        HMAC-signature verified
 
 GET    /api/v1/notifications              authenticated
 PATCH  /api/v1/notifications/{id}/read    authenticated
@@ -275,7 +275,7 @@ GET    /api/v1/lessons/recommended        authenticated
 GET    /api/v1/admin/stats                admin          gateway fan-out
 ```
 
-Every service exposes `GET /health` (liveness) and `GET /health/ready` (database + broker reachable). The gateway aggregates all six OpenAPI schemas at `/docs` (task T07).
+Every service exposes `GET /health` (liveness) and `GET /health/ready` (database + broker reachable). The gateway's `GET /health/ready` aggregates every service's health (task T07); merging the six OpenAPI schemas into one `/docs` is not built yet — each service still serves its own.
 
 ---
 
@@ -361,11 +361,9 @@ SMTP_PORT=587
 SMTP_USER=
 SMTP_PASSWORD=
 
-VNPAY_TMN_CODE=
-VNPAY_HASH_SECRET=
-MOMO_PARTNER_CODE=
-MOMO_ACCESS_KEY=
-MOMO_SECRET_KEY=
+SEPAY_WEBHOOK_SECRET=
+SEPAY_ACCOUNT_NUMBER=
+SEPAY_BANK_CODE=
 ```
 
 Secrets for CI/CD live in GitHub Actions repository secrets. **A secret must never appear in a commit.**
@@ -400,14 +398,14 @@ The `syntax` job exists so an obvious typo fails in seconds rather than after a 
 - [ ] Passwords hashed with bcrypt, cost ≥ 12. Never logged.
 - [ ] JWT secret ≥ 32 random bytes, different per environment.
 - [ ] Refresh tokens stored hashed, rotated on use, revoked on logout.
-- [ ] Rate limit at the gateway: 100 req/min/IP globally, 5 req/min/IP on `/auth/login` (task T10).
-- [ ] Security headers at the gateway: `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Strict-Transport-Security`, `Referrer-Policy`.
+- [x] Rate limit at the gateway: 100 req/min/IP globally (task T10). The stricter 5 req/min/IP on `/auth/login` is not built yet.
+- [x] Security headers at the gateway: `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Strict-Transport-Security` (production only), `Referrer-Policy`.
 - [ ] CORS allow-list is explicit — never `*` together with credentials.
 - [ ] SQL only through SQLAlchemy parameter binding; no f-string queries.
 - [ ] Payment webhooks verify the provider signature **before** parsing the body, and are idempotent on `provider_txn_ref`.
 - [ ] S3 uploads use presigned URLs with a content-type restriction and a 10 MB cap.
 - [ ] Quiz answers stripped in the response schema, not in the frontend.
-- [ ] Internal endpoints (`/internal/*`) rejected by Nginx when the request originates outside the Docker network.
+- [x] Internal endpoints are not reachable from outside: the gateway routes only `/api/v1/*`, and secret-only endpoints under it are blocked (`services/gateway/src/gateway/routing.py`, `_BLOCKED`). Services have no host ports in `docker-compose.prod.yml`.
 
 ---
 
@@ -416,6 +414,6 @@ The `syntax` job exists so an obvious typo fails in seconds rather than after a 
 | Risk | Mitigation |
 |---|---|
 | Gateway JWT verification (T09) depends on Auth (T21) | Đức uses a locally-signed mock token with the same claims until Auth lands |
-| Payment sandbox unavailable during the demo | A `MOCK_PAYMENT=true` flag makes checkout return a fake redirect and publish `payment.succeeded` directly |
+| ~~Payment sandbox unavailable during the demo~~ — resolved | VNPay/Momo both required business registration to get sandbox credentials, which never materialized (`MOCK_PAYMENT=true` was the interim workaround). Replaced outright with SePay, a bank-transfer monitoring service needing only a personal bank account — checkout now builds a real VietQR code and the webhook is HMAC-verified against real credentials, no mock mode left |
 | VIP not applied immediately after payment | Documented as eventual consistency; the result page polls `GET /users/me` for up to 10s and shows a "processing" state |
 | Five separate migration histories drift apart | `make migrate` runs all five in a fixed order; CI runs it against a clean database on every PR |

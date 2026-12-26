@@ -156,11 +156,18 @@ After the payment gateway redirects back, `/checkout/result` polls `GET /users/m
 
 ```env
 # .env.example
-NEXT_PUBLIC_API_BASE_URL=http://localhost:8080/api/v1
-NEXT_PUBLIC_CDN_BASE_URL=https://cdn.example.com
-API_INTERNAL_URL=http://gateway:8000/api/v1   # server-side, container network
+GATEWAY_URL=http://localhost:8000          # server-side only; http://gateway:8000 in compose
 SESSION_COOKIE_NAME=pbl6_session
+SESSION_JWT_SECRET=...                     # = account's JWT_SECRET; UI decisions only
+SESSION_JWT_ALGORITHM=HS256
 ```
+
+The browser never calls the gateway itself: it calls this app's route
+handlers (`src/app/api/**`), which hold the session cookie and call the
+gateway server-side through `src/lib/backend-client.ts` with
+`Authorization: Bearer <access token>`. The gateway verifies the token,
+applies RBAC and rate limiting, and is the only component that knows the
+services' addresses and the internal secret.
 
 Anything prefixed `NEXT_PUBLIC_` is embedded in the browser bundle — never put a secret behind that prefix.
 

@@ -9,8 +9,10 @@ name: Frontend CI
 # type-checks, but it takes far longer to tell you.
 
 on:
+  # Pushes to develop run this through deploy-dev.yml (workflow_call), which
+  # deploys only when it passes.
   push:
-    branches: [main, develop]
+    branches: [main]
     paths:
       - "Frontend/**"
       - ".github/workflows/frontend-ci.yml"
@@ -19,6 +21,7 @@ on:
       - "Frontend/**"
       - ".github/workflows/frontend-ci.yml"
   workflow_dispatch:
+  workflow_call:
 
 concurrency:
   group: frontend-ci-${{ github.ref }}

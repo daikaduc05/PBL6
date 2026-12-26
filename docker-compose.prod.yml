@@ -1,0 +1,342 @@
+# Database per service: each business service owns its own Postgres server
+# (account-db, content-db, ...). No service can reach another service's data
+# except through that service's API or its events. DATABASE_URL is set here,
+# so it overrides whatever the service's .env file says.
+x-service-db: &service-db
+  image: postgres:17-alpine
+  restart: always
+  expose:
+    - "5432"
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+    interval: 5s
+    timeout: 5s
+    retries: 10
+  networks:
+    - pbl6-network
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: pbl6-redis
+    restart: always
+    expose:
+      - "6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - pbl6-network
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: pbl6-rabbitmq
+    restart: always
+    expose:
+      - "5672"
+      - "15672"
+    environment:
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_USER:-pbl6_mq}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_PASS:?RABBITMQ_PASS must be set in production}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    # Services connect to RabbitMQ once at startup, so they must wait until
+    # the broker accepts connections, not just until its container exists.
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    networks:
+      - pbl6-network
+
+  account-db:
+    <<: *service-db
+    container_name: pbl6-account-db
+    environment:
+      - POSTGRES_DB=account
+      - POSTGRES_USER=pbl6_account
+      - POSTGRES_PASSWORD=${ACCOUNT_DB_PASSWORD:?ACCOUNT_DB_PASSWORD must be set in production}
+    volumes:
+      - account_db_data:/var/lib/postgresql/data
+      - ./Backend/db/init:/docker-entrypoint-initdb.d:ro
+
+  content-db:
+    <<: *service-db
+    container_name: pbl6-content-db
+    environment:
+      - POSTGRES_DB=content
+      - POSTGRES_USER=pbl6_content
+      - POSTGRES_PASSWORD=${CONTENT_DB_PASSWORD:?CONTENT_DB_PASSWORD must be set in production}
+    volumes:
+      - content_db_data:/var/lib/postgresql/data
+      - ./Backend/db/init:/docker-entrypoint-initdb.d:ro
+
+  learning-db:
+    <<: *service-db
+    container_name: pbl6-learning-db
+    environment:
+      - POSTGRES_DB=learning
+      - POSTGRES_USER=pbl6_learning
+      - POSTGRES_PASSWORD=${LEARNING_DB_PASSWORD:?LEARNING_DB_PASSWORD must be set in production}
+    volumes:
+      - learning_db_data:/var/lib/postgresql/data
+      - ./Backend/db/init:/docker-entrypoint-initdb.d:ro
+
+  payment-db:
+    <<: *service-db
+    container_name: pbl6-payment-db
+    environment:
+      - POSTGRES_DB=payment
+      - POSTGRES_USER=pbl6_payment
+      - POSTGRES_PASSWORD=${PAYMENT_DB_PASSWORD:?PAYMENT_DB_PASSWORD must be set in production}
+    volumes:
+      - payment_db_data:/var/lib/postgresql/data
+      - ./Backend/db/init:/docker-entrypoint-initdb.d:ro
+
+  notification-db:
+    <<: *service-db
+    container_name: pbl6-notification-db
+    environment:
+      - POSTGRES_DB=notification
+      - POSTGRES_USER=pbl6_notification
+      - POSTGRES_PASSWORD=${NOTIFICATION_DB_PASSWORD:?NOTIFICATION_DB_PASSWORD must be set in production}
+    volumes:
+      - notification_db_data:/var/lib/postgresql/data
+      - ./Backend/db/init:/docker-entrypoint-initdb.d:ro
+
+  account-service:
+    build:
+      context: ./Backend
+      dockerfile: services/account/Dockerfile
+    container_name: pbl6-account-service
+    restart: always
+    expose:
+      - "8001"
+    env_file:
+      - ./Backend/services/account/.env
+    environment:
+      - ENV=production
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set in production}
+      - JWT_ALGORITHM=HS256
+      - DATABASE_URL=postgresql+asyncpg://pbl6_account:${ACCOUNT_DB_PASSWORD}@account-db:5432/account
+      - REDIS_URL=redis://redis:6379/0
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-pbl6_mq}:${RABBITMQ_PASS}@rabbitmq:5672/
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET must be set in production}
+      - ENFORCE_INTERNAL_SECRET=true
+      # Public address of the web app: the reset-password link in emails.
+      - FRONTEND_BASE_URL=${PUBLIC_APP_URL:?PUBLIC_APP_URL must be set in production}
+    depends_on:
+      account-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - pbl6-network
+
+  content-service:
+    build:
+      context: ./Backend
+      dockerfile: services/content/Dockerfile
+    container_name: pbl6-content-service
+    restart: always
+    expose:
+      - "8002"
+    env_file:
+      - ./Backend/services/content/.env
+    environment:
+      - ENV=production
+      - DATABASE_URL=postgresql+asyncpg://pbl6_content:${CONTENT_DB_PASSWORD}@content-db:5432/content
+      - REDIS_URL=redis://redis:6379/0
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-pbl6_mq}:${RABBITMQ_PASS}@rabbitmq:5672/
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET must be set in production}
+      - ENFORCE_INTERNAL_SECRET=true
+    depends_on:
+      content-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - pbl6-network
+
+  learning-service:
+    build:
+      context: ./Backend
+      dockerfile: services/learning/Dockerfile
+    container_name: pbl6-learning-service
+    restart: always
+    expose:
+      - "8003"
+    env_file:
+      - ./Backend/services/learning/.env
+    environment:
+      - ENV=production
+      - DATABASE_URL=postgresql+asyncpg://pbl6_learning:${LEARNING_DB_PASSWORD}@learning-db:5432/learning
+      - REDIS_URL=redis://redis:6379/0
+      # Quizzes ask Content whether their lesson is published and VIP-only.
+      - CONTENT_SERVICE_URL=http://content-service:8002
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET must be set in production}
+      - ENFORCE_INTERNAL_SECRET=true
+    depends_on:
+      learning-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - pbl6-network
+
+  payment-service:
+    build:
+      context: ./Backend
+      dockerfile: services/payment/Dockerfile
+    container_name: pbl6-payment-service
+    restart: always
+    expose:
+      - "8004"
+    env_file:
+      - ./Backend/services/payment/.env
+    environment:
+      - ENV=production
+      - DATABASE_URL=postgresql+asyncpg://pbl6_payment:${PAYMENT_DB_PASSWORD}@payment-db:5432/payment
+      - REDIS_URL=redis://redis:6379/0
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-pbl6_mq}:${RABBITMQ_PASS}@rabbitmq:5672/
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET must be set in production}
+      - ENFORCE_INTERNAL_SECRET=true
+    depends_on:
+      payment-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - pbl6-network
+
+  notification-service:
+    build:
+      context: ./Backend
+      dockerfile: services/notification/Dockerfile
+    container_name: pbl6-notification-service
+    restart: always
+    expose:
+      - "8005"
+    env_file:
+      - ./Backend/services/notification/.env
+    environment:
+      - ENV=production
+      - DATABASE_URL=postgresql+asyncpg://pbl6_notification:${NOTIFICATION_DB_PASSWORD}@notification-db:5432/notification
+      - REDIS_URL=redis://redis:6379/0
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-pbl6_mq}:${RABBITMQ_PASS}@rabbitmq:5672/
+      - ACCOUNT_SERVICE_URL=http://account-service:8001
+      - LEARNING_SERVICE_URL=http://learning-service:8003
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET must be set in production}
+      - ENFORCE_INTERNAL_SECRET=true
+      # Public address of the web app: the buttons in reminder emails.
+      - APP_URL=${PUBLIC_APP_URL:?PUBLIC_APP_URL must be set in production}
+    depends_on:
+      notification-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - pbl6-network
+
+  # API Gateway (M1): the only way into the five services. Verifies the JWT,
+  # adds X-User-* and the internal secret, rate-limits per client IP and
+  # sets security headers. No host port — the frontend reaches it on the
+  # Docker network.
+  gateway:
+    build:
+      context: ./Backend
+      dockerfile: services/gateway/Dockerfile
+    container_name: pbl6-gateway
+    restart: always
+    expose:
+      - "8000"
+    environment:
+      - ENV=production
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set in production}
+      - JWT_ALGORITHM=HS256
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET must be set in production}
+      - ACCOUNT_SERVICE_URL=http://account-service:8001
+      - CONTENT_SERVICE_URL=http://content-service:8002
+      - LEARNING_SERVICE_URL=http://learning-service:8003
+      - PAYMENT_SERVICE_URL=http://payment-service:8004
+      - NOTIFICATION_SERVICE_URL=http://notification-service:8005
+      # db 1: kept apart from the services' own keys in db 0
+      - REDIS_URL=redis://redis:6379/1
+      # account writes locked users to db 0; the gateway refuses their tokens
+      - LOCKED_USERS_REDIS_URL=redis://redis:6379/0
+      - RATE_LIMIT_PER_MINUTE=${RATE_LIMIT_PER_MINUTE:-100}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      - redis
+      - account-service
+      - content-service
+      - learning-service
+      - payment-service
+      - notification-service
+    networks:
+      - pbl6-network
+
+  frontend:
+    build:
+      context: ./Frontend
+      dockerfile: Dockerfile
+    container_name: pbl6-frontend
+    restart: always
+    # Loopback only: the public way in is the Cloudflare tunnel below.
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      - GATEWAY_URL=http://gateway:8000
+      - SESSION_COOKIE_NAME=pbl6_session
+      # Same secret account signs tokens with; the UI only uses it to decide
+      # what to show — the gateway re-verifies before any data is served.
+      - SESSION_JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set in production}
+      - SESSION_JWT_ALGORITHM=HS256
+    depends_on:
+      - gateway
+    networks:
+      - pbl6-network
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: pbl6-cloudflared
+    restart: unless-stopped
+    # Web app + SePay webhook (src/app/api/payments/webhook/sepay → gateway
+    # → payment) both arrive through the frontend.
+    command: tunnel --no-autoupdate --url http://frontend:3000
+    depends_on:
+      - frontend
+    networks:
+      - pbl6-network
+
+volumes:
+  redis_data:
+  rabbitmq_data:
+  account_db_data:
+  content_db_data:
+  learning_db_data:
+  payment_db_data:
+  notification_db_data:
+
+networks:
+  pbl6-network:
+    driver: bridge
