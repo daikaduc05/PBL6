@@ -6,12 +6,13 @@ name: Backend CI
 #
 #   detect -> syntax -> quality -> test -> docker
 #
-# CD to the VPS (task T06) is intentionally not here yet. Add it as a separate
-# workflow once staging secrets exist.
+# CD (task T06) is in deploy-dev.yml, which calls this workflow.
 
 on:
+  # Pushes to develop run this through deploy-dev.yml (workflow_call), which
+  # deploys only when it passes.
   push:
-    branches: [main, develop]
+    branches: [main]
     paths:
       - "Backend/**"
       - ".github/workflows/backend-ci.yml"
@@ -20,6 +21,7 @@ on:
       - "Backend/**"
       - ".github/workflows/backend-ci.yml"
   workflow_dispatch:
+  workflow_call:
 
 concurrency:
   group: backend-ci-${{ github.ref }}
