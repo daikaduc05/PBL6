@@ -39,7 +39,11 @@ class LessonRepository:
                 Lesson.search_vector.op("@@")(text("plainto_tsquery('pg_catalog.english', :q)"))
             ).params(q=q)
 
-        query = query.order_by(Lesson.created_at.desc()).limit(limit).offset(offset)
+        # id breaks ties: seeded lessons share a created_at, and without it
+        # Postgres may return one lesson on two pages and skip another.
+        query = (
+            query.order_by(Lesson.created_at.desc(), Lesson.id.desc()).limit(limit).offset(offset)
+        )
         result = await self._session.execute(query)
         return list(result.scalars().all())
 
