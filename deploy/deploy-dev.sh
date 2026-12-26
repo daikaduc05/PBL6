@@ -42,6 +42,14 @@ for svc_dir in Backend/services/*/; do
   fi
   install -m 600 "$CONFIG_DIR/services/$svc.env" "$svc_dir.env"
 done
+# PUBLIC_APP_URL (links in emails) is the tunnel's address unless .env sets it.
+# The real value is only known once the tunnel runs; until then compose just
+# needs something to validate against.
+url_from_tunnel=false
+if ! grep -qE '^PUBLIC_APP_URL=.+' .env; then
+  url_from_tunnel=true
+  export PUBLIC_APP_URL=https://pending.invalid
+fi
 "${COMPOSE[@]}" config -q
 endstep
 
@@ -54,6 +62,29 @@ infra=$("${COMPOSE[@]}" config --services | grep -E -- '-db$|^redis$|^rabbitmq$'
 # shellcheck disable=SC2086
 "${COMPOSE[@]}" up -d --wait --wait-timeout 180 $infra
 endstep
+
+tunnel_url() {
+  docker logs pbl6-cloudflared 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1 || true
+}
+
+if [ "$url_from_tunnel" = true ]; then
+  step "Find the public URL"
+  # No-op when the tunnel is already up, so its URL is kept.
+  "${COMPOSE[@]}" up -d --no-deps cloudflared
+  url=""
+  for _ in $(seq 30); do
+    url=$(tunnel_url)
+    [ -n "$url" ] && break
+    sleep 2
+  done
+  if [ -z "$url" ]; then
+    echo "::error::The Cloudflare tunnel gave no public URL (see: docker logs pbl6-cloudflared)"
+    exit 1
+  fi
+  export PUBLIC_APP_URL="$url"
+  echo "PUBLIC_APP_URL=$PUBLIC_APP_URL"
+  endstep
+fi
 
 step "Run database migrations"
 for svc_dir in Backend/services/*/; do
@@ -93,9 +124,7 @@ step "Clean up old images of this project"
 docker image prune -f --filter "label=com.docker.compose.project=pbl6" >/dev/null
 endstep
 
-# The quick tunnel keeps its URL as long as the cloudflared container is not
-# recreated, which `up -d` only does when its own definition changes.
-url=$(docker logs pbl6-cloudflared 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1 || true)
+url=$(tunnel_url)
 echo "Deployed $(git rev-parse --short HEAD). Public URL: ${url:-unknown (check: docker logs pbl6-cloudflared)}"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   echo "Deployed \`$(git rev-parse --short HEAD)\` to dev. Public URL: ${url:-unknown}" >> "$GITHUB_STEP_SUMMARY"

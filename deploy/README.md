@@ -10,8 +10,13 @@ Every push to `develop` runs `.github/workflows/deploy-dev.yml`:
    of `docker-compose.prod.yml` and waits until `/api/categories` answers 200.
 
 The public URL is printed at the end of the deploy job (and in its summary).
-It is a Cloudflare quick tunnel (`pbl6-cloudflared`), so it stays the same
-across deploys and changes only when that container is recreated.
+It is a Cloudflare quick tunnel (`pbl6-cloudflared`): it stays the same across
+deploys but changes whenever that container restarts, e.g. after a reboot.
+
+Links in emails (password reset, reminders) use `PUBLIC_APP_URL`. When the
+server's `.env` does not set it, each deploy takes it from the running tunnel,
+so re-run the deploy after the tunnel restarts. Set it in `.env` once there is
+a fixed domain.
 
 A deploy can also be started by hand: Actions → *Deploy (develop)* → *Run
 workflow*, or `./deploy/deploy-dev.sh` from a checkout on the server.
