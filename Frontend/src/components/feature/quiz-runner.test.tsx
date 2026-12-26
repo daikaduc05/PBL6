@@ -65,4 +65,17 @@ describe("QuizRunner", () => {
       { question_id: "q-2", selected_option_ids: ["opt-a", "opt-e"] },
     ]);
   });
+
+  it("shows a reading passage apart from its question", () => {
+    const [first] = mockQuiz.questions;
+    const quiz = {
+      ...mockQuiz,
+      questions: [{ ...first!, content: "Line one.\nLine two.\n\nWhat is it about?" }],
+    };
+    render(<QuizRunner quiz={quiz} onSubmit={vi.fn()} />);
+    expect(screen.getByRole("region", { name: "Đoạn đọc" })).toHaveTextContent(
+      "Line one.Line two.",
+    );
+    expect(screen.getByRole("radiogroup", { name: "What is it about?" })).toBeInTheDocument();
+  });
 });

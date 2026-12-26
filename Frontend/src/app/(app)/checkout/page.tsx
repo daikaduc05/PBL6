@@ -1,22 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Check, Crown, ShieldCheck } from "lucide-react";
+import { Check, Crown, QrCode, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { useCheckout } from "@/hooks/use-checkout";
 import { useToast } from "@/hooks/use-toast";
 import { errorMessageFor } from "@/lib/error-messages";
 import { formatVnd } from "@/lib/utils";
 import { ClientApiError } from "@/lib/api-client";
-import { PLAN, type CheckoutResponse } from "@/types/api";
-
-const PERKS = [
-  "Không giới hạn bài học VIP",
-  "Không quảng cáo",
-  "Hỗ trợ ưu tiên",
-  "Huy hiệu VIP trên hồ sơ",
-];
+import { PLAN, VIP_PERKS, type CheckoutResponse } from "@/types/api";
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -37,60 +29,63 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md py-4">
-      <div className="mb-8 text-center">
+    <div className="mx-auto max-w-lg space-y-8">
+      <div className="animate-rise-in space-y-2 text-center">
         <h1 className="text-h1 text-text">Nâng cấp VIP</h1>
-        <p className="mt-2 text-body-sm text-text-muted">
-          Mở khoá toàn bộ trải nghiệm học tiếng Anh.
-        </p>
+        <p className="text-body-lg text-text-muted">Mở khoá toàn bộ bài học và trắc nghiệm.</p>
       </div>
 
-      <Card className="overflow-hidden shadow-lg">
-        <div className="bg-gradient-to-br from-secondary/15 via-surface to-surface">
-          <CardHeader className="flex flex-col items-center pb-6 text-center">
-            <div className="relative mb-2">
-              <div
-                aria-hidden
-                className="absolute inset-0 -z-10 rounded-full bg-secondary/30 blur-2xl"
-              />
-              <span className="flex size-16 items-center justify-center rounded-full bg-gradient-to-br from-secondary to-amber-400 shadow-md">
-                <Crown className="size-8 text-secondary-foreground" aria-hidden />
-              </span>
-            </div>
-            <p className="text-caption uppercase tracking-wide text-text-muted">Gói VIP</p>
-            <p className="text-display text-text">{formatVnd(PLAN.amount)}</p>
-            <p className="text-body-sm text-text-muted">cho {PLAN.duration_days} ngày sử dụng</p>
-          </CardHeader>
+      <section
+        aria-label="Gói VIP"
+        className="animate-plop relative overflow-hidden rounded-xl bg-gradient-to-b from-secondary-soft to-secondary p-6 text-secondary-foreground clay-fill sm:p-8"
+      >
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -left-10 -top-10 size-40 rounded-full bg-white/30"
+        />
+        <span
+          aria-hidden
+          className="animate-float pointer-events-none absolute -right-4 top-16 size-14 rounded-md bg-clay-bubblegum [--r:18deg]"
+        />
+        <div className="relative flex flex-col items-center text-center">
+          <span className="animate-float flex size-24 items-center justify-center rounded-xl bg-surface shadow-md [--r:-8deg]">
+            <Crown className="size-14 fill-secondary text-warning" strokeWidth={2} aria-hidden />
+          </span>
+          <p className="mt-5 font-display text-xl font-bold">Gói VIP</p>
+          <p className="tabular font-display text-[56px] font-extrabold leading-none tracking-[-0.02em] sm:text-[64px]">
+            {formatVnd(PLAN.amount)}
+          </p>
+          <p className="mt-2 text-body-lg font-bold opacity-80">
+            cho {PLAN.duration_days} ngày sử dụng
+          </p>
         </div>
 
-        <CardContent className="space-y-6">
-          <ul className="space-y-3">
-            {PERKS.map((perk) => (
-              <li key={perk} className="flex items-center gap-3 text-body-sm text-text">
-                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success/15">
-                  <Check className="size-3.5 text-success" aria-hidden />
-                </span>
-                {perk}
-              </li>
-            ))}
-          </ul>
+        <ul className="relative mt-7 space-y-3 rounded-lg bg-surface/85 p-5 text-text shadow-sm">
+          {VIP_PERKS.map((perk) => (
+            <li key={perk} className="flex items-center gap-3 text-body">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-success text-success-foreground">
+                <Check className="size-4" strokeWidth={3.5} aria-hidden />
+              </span>
+              {perk}
+            </li>
+          ))}
+        </ul>
 
-          <Button
-            size="lg"
-            className="w-full"
-            loading={checkout.isPending}
-            onClick={handleCheckout}
-          >
-            <Crown className="size-4" aria-hidden />
-            Thanh toán qua chuyển khoản
-          </Button>
+        <Button
+          size="lg"
+          className="relative mt-6 w-full"
+          loading={checkout.isPending}
+          onClick={handleCheckout}
+        >
+          <QrCode className="size-5" strokeWidth={2.5} aria-hidden />
+          Thanh toán qua chuyển khoản
+        </Button>
+      </section>
 
-          <p className="flex items-center justify-center gap-1.5 text-caption text-text-muted">
-            <ShieldCheck className="size-3.5" aria-hidden />
-            Xác nhận tự động qua chuyển khoản ngân hàng (SePay)
-          </p>
-        </CardContent>
-      </Card>
+      <p className="flex items-center justify-center gap-2 text-body-sm font-bold text-text-muted">
+        <ShieldCheck className="size-5 text-success" strokeWidth={2.5} aria-hidden />
+        Xác nhận tự động qua chuyển khoản ngân hàng (SePay)
+      </p>
     </div>
   );
 }

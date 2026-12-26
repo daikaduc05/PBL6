@@ -129,6 +129,8 @@ services:
       - RABBITMQ_URL=amqp://${RABBITMQ_USER:-pbl6_mq}:${RABBITMQ_PASS}@rabbitmq:5672/
       - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET must be set in production}
       - ENFORCE_INTERNAL_SECRET=true
+      # Public address of the web app: the reset-password link in emails.
+      - FRONTEND_BASE_URL=${PUBLIC_APP_URL:?PUBLIC_APP_URL must be set in production}
     depends_on:
       account-db:
         condition: service_healthy
@@ -180,6 +182,8 @@ services:
       - ENV=production
       - DATABASE_URL=postgresql+asyncpg://pbl6_learning:${LEARNING_DB_PASSWORD}@learning-db:5432/learning
       - REDIS_URL=redis://redis:6379/0
+      # Quizzes ask Content whether their lesson is published and VIP-only.
+      - CONTENT_SERVICE_URL=http://content-service:8002
       - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET must be set in production}
       - ENFORCE_INTERNAL_SECRET=true
     depends_on:
@@ -236,6 +240,8 @@ services:
       - LEARNING_SERVICE_URL=http://learning-service:8003
       - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?INTERNAL_API_SECRET must be set in production}
       - ENFORCE_INTERNAL_SECRET=true
+      # Public address of the web app: the buttons in reminder emails.
+      - APP_URL=${PUBLIC_APP_URL:?PUBLIC_APP_URL must be set in production}
     depends_on:
       notification-db:
         condition: service_healthy
@@ -270,6 +276,8 @@ services:
       - NOTIFICATION_SERVICE_URL=http://notification-service:8005
       # db 1: kept apart from the services' own keys in db 0
       - REDIS_URL=redis://redis:6379/1
+      # account writes locked users to db 0; the gateway refuses their tokens
+      - LOCKED_USERS_REDIS_URL=redis://redis:6379/0
       - RATE_LIMIT_PER_MINUTE=${RATE_LIMIT_PER_MINUTE:-100}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]

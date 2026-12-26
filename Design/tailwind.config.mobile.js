@@ -28,6 +28,7 @@ module.exports = {
 
         secondary: "#f59e0b", // VIP / reward accent — not a generic CTA color
         "secondary-foreground": "#1c1917",
+        "secondary-soft": "#fcd34d",
         "secondary-dark": "#fbbf24",
         "secondary-foreground-dark": "#1c1917",
 

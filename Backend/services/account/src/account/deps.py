@@ -19,7 +19,7 @@ from collections.abc import AsyncGenerator
 import aio_pika
 from fastapi import Depends, Request
 from pbl6_common.db import make_engine, make_get_db, make_session_factory
-from pbl6_common.security import RefreshTokenDenylist
+from pbl6_common.security import LockedUserDenylist, RefreshTokenDenylist
 from redis.asyncio import Redis, from_url
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,6 +36,7 @@ from account.services.audit_service import AuditService, separate_session_writer
 from account.services.auth_service import AuthService
 from account.services.login_limiter import LoginAttemptLimiter
 from account.services.password_reset_service import PasswordResetService
+from account.services.session_cutoff import SessionCutoff
 from account.services.user_service import UserService
 
 settings = get_settings()
@@ -100,18 +101,26 @@ def get_user_service(session: AsyncSession = Depends(get_db)) -> UserService:
     return UserService(users=UserRepository(session))
 
 
+def get_session_cutoff() -> SessionCutoff:
+    return SessionCutoff(LockedUserDenylist(_redis), ttl_seconds=settings.access_token_minutes * 60)
+
+
 def get_admin_user_service(
     session: AsyncSession = Depends(get_db),
     publisher: RabbitEventPublisher = Depends(get_event_publisher),
 ) -> AdminUserService:
-    return AdminUserService(users=UserRepository(session), publisher=publisher)
+    return AdminUserService(
+        users=UserRepository(session), publisher=publisher, cutoff=get_session_cutoff()
+    )
 
 
 def get_admin_editor_service(
     session: AsyncSession = Depends(get_db),
     publisher: RabbitEventPublisher = Depends(get_event_publisher),
 ) -> AdminEditorService:
-    return AdminEditorService(users=UserRepository(session), publisher=publisher)
+    return AdminEditorService(
+        users=UserRepository(session), publisher=publisher, cutoff=get_session_cutoff()
+    )
 
 
 def get_password_reset_service(session: AsyncSession = Depends(get_db)) -> PasswordResetService:

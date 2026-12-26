@@ -1,10 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as React from "react";
 import { Pressable, ScrollView, Switch, Text, View } from "react-native";
-import { Banner, Button, Card, ErrorView, Loading, styles as ui } from "@/components/ui";
+import { Banner, Button, Card, ErrorView, Loading, Page, styles as ui } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { useNotificationSettings, useUpdateNotificationSettings } from "@/lib/queries";
-import { colors, radius, space } from "@/lib/theme";
+import { colors, radius, space, fonts } from "@/lib/theme";
 import type { NotificationSettings } from "@/types/api";
 
 function SettingsForm({ initial }: { initial: NotificationSettings }) {
@@ -26,31 +26,46 @@ function SettingsForm({ initial }: { initial: NotificationSettings }) {
   const step = (d: number) => setHour((h) => (h + d + 24) % 24);
 
   return (
-    <ScrollView style={ui.screen} contentContainerStyle={ui.content}>
-      {msg ? <Banner tone={msg.tone} text={msg.text} /> : null}
-      <Card style={{ flexDirection: "row", alignItems: "center", gap: space(3) }}>
-        <View style={{ flex: 1, gap: space(1) }}>
-          <Text style={ui.h3}>Nhắc học hằng ngày</Text>
-          <Text style={ui.muted}>Nhận thông báo và email nếu hôm đó bạn chưa học.</Text>
-        </View>
-        <Switch value={enabled} onValueChange={setEnabled} trackColor={{ true: colors.primary }} />
-      </Card>
-      <Card style={{ gap: space(3), opacity: enabled ? 1 : 0.5 }}>
-        <Text style={ui.h3}>Giờ nhắc (giờ Việt Nam)</Text>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space(6) }}>
-          <Pressable onPress={() => step(-1)} disabled={!enabled} style={stepBtn} accessibilityLabel="Giảm giờ">
-            <Ionicons name="remove" size={24} color={colors.primary} />
-          </Pressable>
-          <Text style={{ fontSize: 36, fontWeight: "800", color: colors.text, minWidth: 110, textAlign: "center" }}>
-            {String(hour).padStart(2, "0")}:00
-          </Text>
-          <Pressable onPress={() => step(1)} disabled={!enabled} style={stepBtn} accessibilityLabel="Tăng giờ">
-            <Ionicons name="add" size={24} color={colors.primary} />
-          </Pressable>
-        </View>
-      </Card>
-      <Button title="Lưu cài đặt" onPress={save} loading={update.isPending} />
-    </ScrollView>
+    <Page>
+      <ScrollView style={ui.screen} contentContainerStyle={ui.content}>
+        {msg ? <Banner tone={msg.tone} text={msg.text} /> : null}
+        <Card style={{ flexDirection: "row", alignItems: "center", gap: space(3) }}>
+          <View style={{ flex: 1, gap: space(1) }}>
+            <Text style={ui.h3}>Nhắc học hằng ngày</Text>
+            <Text style={ui.muted}>Nhận thông báo và email nếu hôm đó bạn chưa học.</Text>
+          </View>
+          <Switch
+            value={enabled}
+            onValueChange={setEnabled}
+            trackColor={{ true: colors.primary, false: colors.border }}
+            thumbColor={colors.surface}
+          />
+        </Card>
+        <Card style={{ gap: space(3), opacity: enabled ? 1 : 0.5 }}>
+          <Text style={ui.h3}>Giờ nhắc (giờ Việt Nam)</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space(6) }}>
+            <Pressable onPress={() => step(-1)} disabled={!enabled} style={stepBtn} accessibilityLabel="Giảm giờ">
+              <Ionicons name="remove" size={24} color={colors.primary} />
+            </Pressable>
+            <Text
+              style={{
+                fontFamily: fonts.displayHeavy,
+                fontSize: 40,
+                color: colors.text,
+                minWidth: 110,
+                textAlign: "center",
+              }}
+            >
+              {String(hour).padStart(2, "0")}:00
+            </Text>
+            <Pressable onPress={() => step(1)} disabled={!enabled} style={stepBtn} accessibilityLabel="Tăng giờ">
+              <Ionicons name="add" size={24} color={colors.primary} />
+            </Pressable>
+          </View>
+        </Card>
+        <Button title="Lưu cài đặt" onPress={save} loading={update.isPending} />
+      </ScrollView>
+    </Page>
   );
 }
 

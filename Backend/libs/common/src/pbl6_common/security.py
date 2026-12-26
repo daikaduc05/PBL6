@@ -98,6 +98,37 @@ class RefreshTokenDenylist:
         return bool(await self._redis.exists(self._PREFIX + jti))
 
 
+class LockedUserDenylistProtocol(Protocol):
+    async def add(self, user_id: str, *, ttl_seconds: int) -> None: ...
+    async def remove(self, user_id: str) -> None: ...
+    async def contains(self, user_id: str) -> bool: ...
+
+
+class LockedUserDenylist:
+    """Redis-backed set of users locked (or deleted) while they may still hold
+    an unexpired access token. Account writes it, the gateway reads it on every
+    authenticated request.
+
+    An entry only has to outlive the access tokens already issued: login and
+    refresh check the user's status, so no new token reaches a locked user.
+    Account therefore sets the TTL to the access-token lifetime."""
+
+    _PREFIX = "locked_user:"
+
+    def __init__(self, redis: Redis):
+        self._redis = redis
+
+    async def add(self, user_id: str, *, ttl_seconds: int) -> None:
+        if ttl_seconds > 0:
+            await self._redis.set(self._PREFIX + user_id, "1", ex=ttl_seconds)
+
+    async def remove(self, user_id: str) -> None:
+        await self._redis.delete(self._PREFIX + user_id)
+
+    async def contains(self, user_id: str) -> bool:
+        return bool(await self._redis.exists(self._PREFIX + user_id))
+
+
 def seconds_until(exp_timestamp: float) -> int:
     remaining = int(exp_timestamp - datetime.now(UTC).timestamp())
     return max(remaining, 0)

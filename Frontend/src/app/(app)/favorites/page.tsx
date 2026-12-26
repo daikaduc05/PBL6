@@ -2,81 +2,88 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Bookmark, BookOpen, Loader2 } from "lucide-react";
+import { Bookmark, BookOpen, SearchX } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
+import { useProfile } from "@/hooks/use-profile";
 import { LessonCard } from "@/components/feature/lesson-card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
+import { SearchField } from "@/components/ui/search-field";
+import { EmptyState, Skeleton } from "@/components/ui/state";
 
 export default function FavoritesPage() {
   const { data, isLoading } = useFavorites();
+  const { data: profile } = useProfile();
   const [search, setSearch] = useState("");
 
   const items = data?.items || [];
   const filtered = items.filter((lesson) =>
     lesson.title.toLowerCase().includes(search.toLowerCase()),
   );
+  const isUserVip = Boolean(profile?.is_vip);
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-display-sm font-bold text-text flex items-center gap-2">
-            <Bookmark className="size-6 text-primary fill-primary" />
-            Bài học yêu thích
-          </h1>
-          <p className="text-body-sm text-text-muted mt-1">
-            Danh sách bài học bạn đã lưu để tiện xem lại và ôn tập.
-          </p>
-        </div>
-        {items.length > 0 && (
-          <div className="w-full sm:w-64">
-            <Input
-              type="text"
-              placeholder="Tìm trong mục đã lưu..."
+    <div className="space-y-10">
+      <PageHeader
+        title="Bài học đã lưu"
+        description="Những bài bạn đã đánh dấu để xem lại và ôn tập."
+        actions={
+          items.length > 0 ? (
+            <SearchField
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={setSearch}
+              label="Tìm trong bài đã lưu"
+              placeholder="Tìm trong bài đã lưu..."
+              className="w-full sm:w-80"
             />
-          </div>
-        )}
-      </div>
+          ) : undefined
+        }
+      />
 
-      {/* Content */}
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center py-16 text-text-muted">
-          <Loader2 className="size-8 animate-spin mb-3 text-primary" />
-          <p className="text-body-sm">Đang tải danh sách bài học yêu thích...</p>
+        <div
+          className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
+          role="status"
+          aria-label="Đang tải"
+        >
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-[300px]" />
+          ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center border border-dashed border-border rounded-xl bg-surface-1/50 p-8">
-          <div className="size-14 rounded-full bg-primary/10 text-primary flex items-center justify-center mb-4">
-            <Bookmark className="size-7" />
-          </div>
-          <h3 className="text-heading-sm font-bold text-text">Chưa có bài học yêu thích nào</h3>
-          <p className="text-body-sm text-text-muted mt-1 max-w-md">
-            Khi duyệt danh sách bài học, hãy bấm vào biểu tượng Bookmark để lưu bài học vào đây và
-            xem lại bất cứ lúc nào.
-          </p>
-          <div className="mt-6">
-            <Link href="/categories">
-              <Button variant="primary">
-                <BookOpen className="size-4 mr-2" />
-                Khám phá bài học ngay
-              </Button>
-            </Link>
-          </div>
-        </div>
+        <EmptyState
+          icon={Bookmark}
+          title="Chưa lưu bài nào"
+          description="Bấm biểu tượng dấu trang trên một bài học để lưu vào đây và xem lại bất cứ lúc nào."
+          action={
+            <Button asChild size="lg">
+              <Link href="/categories">
+                <BookOpen className="size-5" strokeWidth={2.5} aria-hidden />
+                Khám phá bài học
+              </Link>
+            </Button>
+          }
+        />
       ) : filtered.length === 0 ? (
-        <div className="py-12 text-center text-text-muted">
-          <p className="text-body-sm">
-            Không tìm thấy bài học nào phù hợp với từ khóa &quot;{search}&quot;.
-          </p>
-        </div>
+        <EmptyState
+          icon={SearchX}
+          title="Không có bài nào khớp"
+          description={<>Không tìm thấy bài đã lưu nào với từ khoá &ldquo;{search}&rdquo;.</>}
+          action={
+            <Button variant="outline" onClick={() => setSearch("")}>
+              Xoá từ khoá
+            </Button>
+          }
+        />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((lesson) => (
-            <LessonCard key={lesson.id} lesson={lesson} />
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((lesson, i) => (
+            <LessonCard
+              key={lesson.id}
+              lesson={lesson}
+              index={i}
+              locked={lesson.access === "vip" && profile !== undefined && !isUserVip}
+            />
           ))}
         </div>
       )}

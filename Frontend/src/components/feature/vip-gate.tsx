@@ -2,9 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Crown, Sparkles, Check, ArrowRight, Lock } from "lucide-react";
+import { Crown, Check, ArrowRight, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 export interface VipGateProps {
@@ -33,61 +32,58 @@ export function VipGate({
     "Ưu tiên nhận gợi ý bài học thông minh theo năng lực cá nhân",
   ];
 
+  // The reward colour owns this whole piece: a big sunshine-yellow slab
+  // with a crown that bobs, so "VIP" is unmistakable at a glance.
   return (
-    <Card
+    <section
       className={cn(
-        "relative overflow-hidden border-2 border-secondary/50 bg-gradient-to-br from-secondary/15 via-surface to-amber-400/10 p-6 sm:p-8 shadow-md",
+        "animate-plop relative overflow-hidden rounded-xl bg-gradient-to-b from-secondary-soft to-secondary p-6 text-secondary-foreground clay-fill sm:p-10",
         className,
       )}
     >
-      <div className="flex flex-col items-center text-center space-y-4">
-        {/* Badge Icon */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -left-12 -top-12 size-40 rounded-full bg-white/30"
+      />
+      <div className="relative flex flex-col items-center gap-6 text-center">
         <div className="relative">
-          <div className="flex size-16 items-center justify-center rounded-full bg-gradient-to-br from-secondary to-amber-400 text-secondary-foreground shadow-lg">
-            <Crown className="size-8" aria-hidden />
+          <div className="animate-float flex size-24 items-center justify-center rounded-xl bg-surface text-secondary shadow-md [--r:-8deg]">
+            <Crown className="size-14 fill-secondary text-warning" strokeWidth={2} aria-hidden />
           </div>
-          <div className="absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full bg-surface border-2 border-surface text-secondary-foreground shadow-xs">
-            <Lock className="size-3 text-amber-600" />
+          <div className="absolute -bottom-2 -right-2 flex size-10 items-center justify-center rounded-full bg-text text-surface shadow-sm">
+            <Lock className="size-5" strokeWidth={2.5} aria-hidden />
           </div>
         </div>
 
-        {/* Heading & Subtitle */}
-        <div className="max-w-md space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-secondary/20 px-3 py-1 text-xs font-semibold text-secondary-foreground">
-            <Sparkles className="size-3.5" aria-hidden />
-            <span>Nội dung VIP</span>
-          </div>
-          <h3 className="text-h2 text-text font-bold">{title}</h3>
-          <p className="text-body-sm text-text-muted">{description}</p>
+        <div className="max-w-lg space-y-2">
+          <h2 className="text-h2">{title}</h2>
+          <p className="text-body text-secondary-foreground/80">{description}</p>
         </div>
 
-        {/* Perks Checklist */}
-        <div className="w-full max-w-md rounded-xl border border-secondary/20 bg-surface/80 p-4 text-left shadow-xs">
-          <p className="mb-2.5 text-xs font-bold uppercase tracking-wider text-text-muted">
-            Đặc quyền thành viên VIP:
-          </p>
-          <ul className="space-y-2 text-body-sm text-text">
-            {vipPerks.map((perk, idx) => (
-              <li key={idx} className="flex items-start gap-2">
-                <Check className="size-4 shrink-0 text-amber-500 mt-0.5" aria-hidden />
-                <span>{perk}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <ul className="w-full max-w-lg space-y-2.5 rounded-lg bg-surface/85 p-5 text-left text-body text-text shadow-sm">
+          {vipPerks.map((perk) => (
+            <li key={perk} className="flex items-start gap-3">
+              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-success text-success-foreground">
+                <Check className="size-4" strokeWidth={3} aria-hidden />
+              </span>
+              <span>{perk}</span>
+            </li>
+          ))}
+        </ul>
 
-        {/* CTA Button */}
-        <div className="pt-2">
-          <Button asChild size="lg" variant="secondary" className="shadow-md font-semibold px-6">
+        <div className="space-y-2">
+          <Button asChild size="lg" className="px-8">
             <Link href="/checkout">
-              <Crown className="size-4" aria-hidden />
+              <Crown className="size-5" strokeWidth={2.5} aria-hidden />
               Nâng cấp VIP ngay
-              <ArrowRight className="size-4 ml-1" aria-hidden />
+              <ArrowRight className="size-5" strokeWidth={2.75} aria-hidden />
             </Link>
           </Button>
-          <p className="mt-2 text-xs text-text-muted">Kích hoạt tức thì • Học mọi lúc mọi nơi</p>
+          <p className="text-body-sm font-bold text-secondary-foreground/75">
+            Kích hoạt tức thì · Học mọi lúc mọi nơi
+          </p>
         </div>
       </div>
-    </Card>
+    </section>
   );
 }

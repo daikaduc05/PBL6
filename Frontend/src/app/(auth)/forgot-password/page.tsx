@@ -37,19 +37,22 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <Card className="shadow-lg">
+    <Card className="tape animate-plop rounded-xl shadow-lg">
       <CardHeader>
-        <CardTitle>Quên mật khẩu</CardTitle>
+        <CardTitle className="text-h1">Quên mật khẩu</CardTitle>
         <CardDescription>Nhập email để nhận hướng dẫn đặt lại mật khẩu.</CardDescription>
       </CardHeader>
       <CardContent>
         {submitted ? (
-          <p className="rounded-sm border border-success/30 bg-success/10 p-3 text-sm text-success">
+          <p
+            role="status"
+            className="animate-pop rounded-md bg-clay-mint/20 px-4 py-3 text-body font-bold text-success"
+          >
             Nếu email này đã được đăng ký, chúng tôi đã gửi một liên kết đặt lại mật khẩu đến đó.
             Vui lòng kiểm tra hộp thư (và thư mục spam) — liên kết hết hạn sau 1 giờ.
           </p>
         ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
             <div>
               <Label htmlFor="email">Email</Label>
               <Input
@@ -57,22 +60,29 @@ export default function ForgotPasswordPage() {
                 type="email"
                 autoComplete="email"
                 error={!!errors.email}
-                className="mt-1.5"
+                className="mt-2"
                 {...register("email")}
               />
               <FieldError>{errors.email?.message}</FieldError>
             </div>
 
-            {formError && <p className="text-sm text-danger">{formError}</p>}
+            {formError && (
+              <p
+                role="alert"
+                className="animate-shake rounded-md bg-danger/10 px-4 py-3 text-body-sm font-bold text-danger"
+              >
+                {formError}
+              </p>
+            )}
 
-            <Button type="submit" className="w-full" loading={isSubmitting}>
+            <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
               Gửi yêu cầu
             </Button>
           </form>
         )}
 
-        <p className="mt-6 text-center text-sm text-text-muted">
-          <Link href="/login" className="font-medium text-primary hover:underline">
+        <p className="mt-6 text-center text-body text-text-muted">
+          <Link href="/login" className="font-extrabold text-primary hover:underline">
             Quay lại đăng nhập
           </Link>
         </p>

@@ -64,7 +64,7 @@ class AuditLogRepository:
         rows = await self._session.scalars(
             select(AuditLog)
             .where(*conditions)
-            .order_by(AuditLog.created_at.desc())
+            .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
             .offset((page - 1) * size)
             .limit(size)
         )

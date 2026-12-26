@@ -1,11 +1,12 @@
 "use client";
 
+import { CourseNav } from "@/components/feature/course-nav";
 import * as React from "react";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ChevronLeft, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { BackLink } from "@/components/ui/back-link";
+import { EmptyState, LoadingState } from "@/components/ui/state";
 import { QuizRunner } from "@/components/feature/quiz-runner";
 import { QuizResult } from "@/components/feature/quiz-result";
 import { useLessonQuiz, useSubmitQuiz } from "@/hooks/use-quiz";
@@ -38,56 +39,39 @@ export default function QuizPage() {
   }
 
   if (isLoading) {
-    return (
-      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3">
-        <Spinner className="size-8" />
-        <p className="text-body-sm text-text-muted">Đang tải bộ câu hỏi trắc nghiệm...</p>
-      </div>
-    );
+    return <LoadingState label="Đang chuẩn bị câu hỏi..." />;
   }
 
   if (isError || !quiz || quiz.questions.length === 0) {
     return (
-      <div className="mx-auto max-w-lg py-12 text-center space-y-4">
-        <div className="rounded-2xl border border-border bg-surface p-8 space-y-4 shadow-sm">
-          <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-surface-2 text-text-muted">
-            <HelpCircle className="size-6" />
-          </div>
-          <div className="space-y-1">
-            <h3 className="text-h3 text-text">Chưa có bài quiz cho nội dung này</h3>
-            <p className="text-body-sm text-text-muted">
-              Bài kiểm tra trắc nghiệm đang được cập nhật hoặc hệ thống gặp sự cố tải câu hỏi.
-            </p>
-          </div>
-          <div className="flex justify-center gap-2 pt-2">
-            <Button variant="outline" size="sm" onClick={() => router.back()}>
-              <ChevronLeft className="size-4" />
-              Quay lại
-            </Button>
-            <Button size="sm" onClick={() => refetch()}>
-              Thử tải lại
-            </Button>
-          </div>
-        </div>
+      <div className="mx-auto max-w-xl py-8">
+        <EmptyState
+          icon={HelpCircle}
+          title="Bài học này chưa có quiz"
+          description="Câu hỏi đang được cập nhật, hoặc hệ thống chưa tải được. Bạn thử lại sau nhé."
+          action={
+            <div className="flex flex-wrap justify-center gap-3">
+              <Button variant="outline" onClick={() => router.back()}>
+                <ChevronLeft className="size-5" strokeWidth={2.75} aria-hidden />
+                Quay lại
+              </Button>
+              <Button onClick={() => refetch()}>Thử tải lại</Button>
+            </div>
+          }
+        />
       </div>
     );
   }
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      {/* Back button */}
-      <div>
-        <Link
-          href={`/lessons/${quiz.lesson_id}`}
-          className="inline-flex items-center gap-1.5 text-body-sm font-medium text-text-muted hover:text-text transition-colors"
-        >
-          <ChevronLeft className="size-4" aria-hidden />
-          <span>Quay lại bài học</span>
-        </Link>
-      </div>
+      <BackLink href={`/lessons/${quiz.lesson_id}`}>Quay lại bài học</BackLink>
 
       {result ? (
-        <QuizResult quiz={quiz} result={result} onRetry={() => setResult(null)} />
+        <>
+          <CourseNav id={quiz.lesson_id} />
+          <QuizResult quiz={quiz} result={result} onRetry={() => setResult(null)} />
+        </>
       ) : (
         <QuizRunner quiz={quiz} onSubmit={handleSubmit} isSubmitting={submitMutation.isPending} />
       )}

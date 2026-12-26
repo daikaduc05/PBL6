@@ -21,6 +21,7 @@
 
   --secondary: #f59e0b; /* VIP / reward accent — not a generic CTA color */
   --secondary-foreground: #1c1917;
+  --secondary-soft: #fcd34d; /* light end of the VIP gradient */
 
   /* Semantic */
   --success: #16a34a;
@@ -54,6 +55,7 @@
 
   --secondary: #fbbf24;
   --secondary-foreground: #1c1917;
+  --secondary-soft: #fde68a;
 
   --success: #4ade80;
   --success-foreground: #052e16;
@@ -88,6 +90,7 @@
 
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-soft: var(--secondary-soft);
 
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
@@ -120,6 +123,7 @@
   /* Shadows & Elevation */
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 12px 32px -4px rgb(15 23 42 / 0.16), 0 4px 8px -2px rgb(15 23 42 / 0.06);
   --shadow-primary: 0 4px 14px 0 rgba(79, 70, 229, 0.39);
 
   /* Z-Index */
@@ -133,6 +137,7 @@
   --duration-fast: 150ms;
   --duration-normal: 300ms;
   --duration-slow: 500ms;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
 
   --font-sans: "Inter", "Inter Fallback", system-ui, sans-serif;

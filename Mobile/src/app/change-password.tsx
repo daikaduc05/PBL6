@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import * as React from "react";
 import { ScrollView } from "react-native";
-import { Banner, Button, Field, styles as ui } from "@/components/ui";
+import { Banner, Button, Field, Page, styles as ui } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { useChangePassword } from "@/lib/queries";
 
@@ -30,12 +30,26 @@ export default function ChangePasswordScreen() {
   }
 
   return (
-    <ScrollView style={ui.screen} contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
-      {msg ? <Banner tone={msg.tone} text={msg.text} /> : null}
-      <Field label="Mật khẩu hiện tại" value={f.current} onChangeText={set("current")} secureTextEntry error={errors.current} />
-      <Field label="Mật khẩu mới" value={f.next} onChangeText={set("next")} secureTextEntry error={errors.next} />
-      <Field label="Nhập lại mật khẩu mới" value={f.confirm} onChangeText={set("confirm")} secureTextEntry error={errors.confirm} />
-      <Button title="Đổi mật khẩu" onPress={submit} loading={change.isPending} />
-    </ScrollView>
+    <Page>
+      <ScrollView style={ui.screen} contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
+        {msg ? <Banner tone={msg.tone} text={msg.text} /> : null}
+        <Field
+          label="Mật khẩu hiện tại"
+          value={f.current}
+          onChangeText={set("current")}
+          secureTextEntry
+          error={errors.current}
+        />
+        <Field label="Mật khẩu mới" value={f.next} onChangeText={set("next")} secureTextEntry error={errors.next} />
+        <Field
+          label="Nhập lại mật khẩu mới"
+          value={f.confirm}
+          onChangeText={set("confirm")}
+          secureTextEntry
+          error={errors.confirm}
+        />
+        <Button title="Đổi mật khẩu" onPress={submit} loading={change.isPending} />
+      </ScrollView>
+    </Page>
   );
 }

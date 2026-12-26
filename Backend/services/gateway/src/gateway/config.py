@@ -45,6 +45,12 @@ class GatewaySettings(BaseSettings):
     rate_limit_enabled: bool = True
     rate_limit_per_minute: int = 100
 
+    # Where account keeps the users it locked or deleted (LockedUserDenylist):
+    # their unexpired access tokens are refused here. Defaults to redis_url;
+    # in production the rate limiter uses its own Redis db, so set this to
+    # account's REDIS_URL.
+    locked_users_redis_url: str | None = None
+
     # Peers whose X-Forwarded-For is believed when resolving the client IP
     # for rate limiting: the Next.js BFF and cloudflared inside the Docker
     # network. A request from anywhere else is limited by its socket address.

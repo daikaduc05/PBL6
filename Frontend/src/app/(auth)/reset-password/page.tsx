@@ -68,16 +68,16 @@ function ResetPasswordForm() {
 
   if (!token) {
     return (
-      <Card className="shadow-lg">
+      <Card className="tape animate-plop rounded-xl shadow-lg">
         <CardHeader>
-          <CardTitle>Liên kết không hợp lệ</CardTitle>
+          <CardTitle className="text-h1">Liên kết không hợp lệ</CardTitle>
           <CardDescription>
             Thiếu mã đặt lại mật khẩu. Vui lòng mở lại liên kết từ email đã nhận.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-center text-sm text-text-muted">
-            <Link href="/forgot-password" className="font-medium text-primary hover:underline">
+          <p className="text-center text-body text-text-muted">
+            <Link href="/forgot-password" className="font-extrabold text-primary hover:underline">
               Gửi lại yêu cầu đặt lại mật khẩu
             </Link>
           </p>
@@ -87,15 +87,18 @@ function ResetPasswordForm() {
   }
 
   return (
-    <Card className="shadow-lg">
+    <Card className="tape animate-plop rounded-xl shadow-lg">
       <CardHeader>
-        <CardTitle>Đặt lại mật khẩu</CardTitle>
+        <CardTitle className="text-h1">Đặt lại mật khẩu</CardTitle>
         <CardDescription>Nhập mật khẩu mới cho tài khoản của bạn.</CardDescription>
       </CardHeader>
       <CardContent>
         {done ? (
           <>
-            <p className="rounded-sm border border-success/30 bg-success/10 p-3 text-sm text-success">
+            <p
+              role="status"
+              className="animate-pop rounded-md bg-clay-mint/20 px-4 py-3 text-body font-bold text-success"
+            >
               Mật khẩu của bạn đã được đặt lại thành công.
             </p>
             <Button type="button" className="mt-6 w-full" onClick={() => router.push("/login")}>
@@ -103,7 +106,7 @@ function ResetPasswordForm() {
             </Button>
           </>
         ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
             <div>
               <Label htmlFor="new_password">Mật khẩu mới</Label>
               <Input
@@ -111,7 +114,7 @@ function ResetPasswordForm() {
                 type="password"
                 autoComplete="new-password"
                 error={!!errors.new_password}
-                className="mt-1.5"
+                className="mt-2"
                 {...register("new_password")}
               />
               <FieldError>{errors.new_password?.message}</FieldError>
@@ -124,22 +127,29 @@ function ResetPasswordForm() {
                 type="password"
                 autoComplete="new-password"
                 error={!!errors.confirm_password}
-                className="mt-1.5"
+                className="mt-2"
                 {...register("confirm_password")}
               />
               <FieldError>{errors.confirm_password?.message}</FieldError>
             </div>
 
-            {formError && <p className="text-sm text-danger">{formError}</p>}
+            {formError && (
+              <p
+                role="alert"
+                className="animate-shake rounded-md bg-danger/10 px-4 py-3 text-body-sm font-bold text-danger"
+              >
+                {formError}
+              </p>
+            )}
 
-            <Button type="submit" className="w-full" loading={isSubmitting}>
+            <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
               Đặt lại mật khẩu
             </Button>
           </form>
         )}
 
-        <p className="mt-6 text-center text-sm text-text-muted">
-          <Link href="/login" className="font-medium text-primary hover:underline">
+        <p className="mt-6 text-center text-body text-text-muted">
+          <Link href="/login" className="font-extrabold text-primary hover:underline">
             Quay lại đăng nhập
           </Link>
         </p>

@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { BellOff, CheckCheck } from "lucide-react";
+import { BellOff, CheckCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Spinner } from "@/components/ui/spinner";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState, Skeleton } from "@/components/ui/state";
+import { chipClass } from "@/components/feature/category-filter";
 import { NotificationRow } from "@/components/notifications/notification-row";
 import { ReminderSettings } from "@/components/notifications/reminder-settings";
 import {
@@ -97,87 +98,95 @@ export default function NotificationsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-h1 text-text">Thông báo</h1>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleMarkAllRead}
-          loading={markAllRead.isPending}
-          disabled={!data || data.unread_count === 0}
-        >
-          <CheckCheck className="size-4" aria-hidden />
-          Đánh dấu đã đọc tất cả
-        </Button>
-      </div>
+    <div className="mx-auto max-w-3xl space-y-8">
+      <PageHeader
+        title="Thông báo"
+        actions={
+          <Button
+            variant="outline"
+            onClick={handleMarkAllRead}
+            loading={markAllRead.isPending}
+            disabled={!data || data.unread_count === 0}
+          >
+            <CheckCheck className="size-5" strokeWidth={2.5} aria-hidden />
+            Đọc hết
+          </Button>
+        }
+      />
 
-      <div className="flex gap-2" role="group" aria-label="Lọc thông báo">
+      <div className="flex flex-wrap gap-2.5" role="group" aria-label="Lọc thông báo">
         {[
           { label: "Tất cả", value: false },
           { label: `Chưa đọc${data ? ` (${data.unread_count})` : ""}`, value: true },
         ].map((tab) => (
-          <Button
+          <button
             key={tab.label}
-            size="sm"
-            variant={unreadOnly === tab.value ? "primary" : "ghost"}
+            type="button"
             aria-pressed={unreadOnly === tab.value}
             onClick={() => changeFilter(tab.value)}
+            className={chipClass(unreadOnly === tab.value)}
           >
             {tab.label}
-          </Button>
+          </button>
         ))}
       </div>
 
-      <Card>
-        {isLoading ? (
-          <CardContent className="flex justify-center py-12">
-            <Spinner />
-          </CardContent>
-        ) : items.length === 0 ? (
-          <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
-            <BellOff className="size-8 text-text-muted" aria-hidden />
-            <p className="text-body text-text-muted">
-              {unreadOnly ? "Bạn đã đọc hết thông báo." : "Chưa có thông báo nào."}
-            </p>
-          </CardContent>
-        ) : (
-          <ul className={cn("transition-opacity", isFetching && "opacity-60")}>
-            {items.map((item) => (
-              <NotificationRow
-                key={item.id}
-                item={item}
-                busy={busyIds.has(item.id)}
-                onMarkRead={handleMarkRead}
-                onDelete={handleDelete}
-              />
-            ))}
-          </ul>
-        )}
-      </Card>
+      {isLoading ? (
+        <div className="space-y-3" role="status" aria-label="Đang tải">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-28" />
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <EmptyState
+          icon={BellOff}
+          title={unreadOnly ? "Bạn đã đọc hết rồi!" : "Chưa có thông báo nào"}
+          description={
+            unreadOnly
+              ? "Không còn thông báo chưa đọc."
+              : "Nhắc học, thanh toán và bài học mới sẽ xuất hiện ở đây."
+          }
+        />
+      ) : (
+        <ul className={cn("space-y-3 transition-opacity", isFetching && "opacity-60")}>
+          {items.map((item) => (
+            <NotificationRow
+              key={item.id}
+              item={item}
+              busy={busyIds.has(item.id)}
+              onMarkRead={handleMarkRead}
+              onDelete={handleDelete}
+            />
+          ))}
+        </ul>
+      )}
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-3">
+        <nav aria-label="Phân trang" className="flex items-center justify-center gap-3">
           <Button
             variant="outline"
-            size="sm"
+            size="icon"
+            className="rounded-full"
+            aria-label="Trang trước"
             disabled={page <= 1 || isFetching}
             onClick={() => setPage((p) => p - 1)}
           >
-            Trước
+            <ChevronLeft className="size-5" strokeWidth={2.75} aria-hidden />
           </Button>
-          <span className="text-body-sm text-text-muted">
-            Trang {page}/{totalPages}
+          <span className="tabular font-display text-lg font-bold text-text">
+            {page} / {totalPages}
           </span>
           <Button
             variant="outline"
-            size="sm"
+            size="icon"
+            className="rounded-full"
+            aria-label="Trang sau"
             disabled={page >= totalPages || isFetching}
             onClick={() => setPage((p) => p + 1)}
           >
-            Sau
+            <ChevronRight className="size-5" strokeWidth={2.75} aria-hidden />
           </Button>
-        </div>
+        </nav>
       )}
 
       <ReminderSettings />
