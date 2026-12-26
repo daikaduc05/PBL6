@@ -6,6 +6,7 @@ from __future__ import annotations
 from fastapi import Depends
 from learning.config import get_settings
 from learning.repositories.comment_repository import CommentRepository
+from learning.repositories.content_reader import ContentReader
 from learning.repositories.favorite_repository import FavoriteRepository
 from learning.repositories.history_repository import HistoryRepository
 from learning.repositories.quiz_repository import QuizRepository
@@ -20,6 +21,10 @@ settings = get_settings()
 engine = make_engine(settings.database_url)
 _session_factory = make_session_factory(engine)
 get_db = make_get_db(_session_factory)
+
+
+def get_content_reader() -> ContentReader:
+    return ContentReader(settings.content_service_url, settings.internal_api_secret)
 
 
 async def get_quiz_repo(db: AsyncSession = Depends(get_db)) -> QuizRepository:

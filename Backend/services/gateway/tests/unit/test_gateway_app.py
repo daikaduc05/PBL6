@@ -56,6 +56,33 @@ class MemoryCounter:
         return self.counts[key]
 
 
+class MemoryDenylist:
+    """Stands in for account's LockedUserDenylist (Redis)."""
+
+    def __init__(self):
+        self.users: set[str] = set()
+        self.broken = False
+
+    async def add(self, user_id: str, *, ttl_seconds: int) -> None:
+        self.users.add(user_id)
+
+    async def remove(self, user_id: str) -> None:
+        self.users.discard(user_id)
+
+    async def contains(self, user_id: str) -> bool:
+        if self.broken:
+            raise ConnectionError("redis down")
+        return user_id in self.users
+
+
+@pytest.fixture(autouse=True)
+def locked_users(monkeypatch):
+    """Every app built in these tests reads locked users from memory, not Redis."""
+    denylist = MemoryDenylist()
+    monkeypatch.setattr("gateway.main.LockedUserDenylist", lambda _redis: denylist)
+    return denylist
+
+
 @pytest.fixture
 def upstream():
     return Recorder()
@@ -379,3 +406,56 @@ def test_production_refuses_placeholder_secrets():
         create_app(
             make_settings(env="production", jwt_secret="change-me-to-a-random-32-byte-string")
         )
+
+
+# --- locked users -------------------------------------------------------------
+
+
+async def test_token_of_locked_user_is_refused(upstream, locked_users):
+    locked_users.users.add("user-1")
+    app = create_app(make_settings(), transport=httpx.MockTransport(upstream))
+    resp = await call(
+        app, "GET", "/api/v1/users/me", headers={"Authorization": f"Bearer {token()}"}
+    )
+    assert resp.status_code == 401
+    assert upstream.requests == []
+
+
+async def test_locked_user_is_refused_on_admin_stats(upstream, locked_users):
+    locked_users.users.add("user-1")
+    app = create_app(make_settings(), transport=httpx.MockTransport(upstream))
+    resp = await call(
+        app, "GET", "/api/v1/admin/stats", headers={"Authorization": f"Bearer {token(('ADMIN',))}"}
+    )
+    assert resp.status_code == 401
+
+
+async def test_other_users_are_not_affected(upstream, locked_users):
+    locked_users.users.add("someone-else")
+    app = create_app(make_settings(), transport=httpx.MockTransport(upstream))
+    resp = await call(
+        app, "GET", "/api/v1/users/me", headers={"Authorization": f"Bearer {token()}"}
+    )
+    assert resp.status_code == 200
+
+
+async def test_locked_user_can_still_reach_login(upstream, locked_users):
+    locked_users.users.add("user-1")
+    app = create_app(make_settings(), transport=httpx.MockTransport(upstream))
+    resp = await call(
+        app,
+        "POST",
+        "/api/v1/auth/login",
+        json={"email": "a@b.c", "password": "x"},
+        headers={"Authorization": f"Bearer {token()}"},
+    )
+    assert resp.status_code == 200  # account itself answers for the LOCKED status
+
+
+async def test_denylist_outage_lets_requests_through(upstream, locked_users):
+    locked_users.broken = True
+    app = create_app(make_settings(), transport=httpx.MockTransport(upstream))
+    resp = await call(
+        app, "GET", "/api/v1/users/me", headers={"Authorization": f"Bearer {token()}"}
+    )
+    assert resp.status_code == 200

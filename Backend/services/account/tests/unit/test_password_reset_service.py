@@ -115,3 +115,38 @@ async def test_reset_password_rejects_expired_token():
 
     with pytest.raises(UnauthorizedError):
         await service.reset_password(token=raw_token, new_password="newpassword123")
+
+
+def test_production_refuses_localhost_reset_link_base():
+    with pytest.raises(ValueError, match="FRONTEND_BASE_URL"):
+        AccountSettings(
+            env="production",
+            database_url="postgresql+asyncpg://unused/unused",
+            jwt_secret="test-secret-test-secret-test-secret",
+            frontend_base_url="http://localhost:3000",
+        )
+
+
+@pytest.mark.asyncio
+async def test_reset_link_uses_public_url_in_production():
+    settings = AccountSettings(
+        env="production",
+        database_url="postgresql+asyncpg://unused/unused",
+        jwt_secret="test-secret-test-secret-test-secret",
+        frontend_base_url="https://app.example.com/",
+    )
+    users, tokens, email_sender = (
+        FakeUserRepository(),
+        FakePasswordResetRepository(),
+        FakeEmailSender(),
+    )
+    service = PasswordResetService(
+        users=users, tokens=tokens, email_sender=email_sender, settings=settings
+    )
+    users.seed(email="a@b.com")
+
+    await service.request_reset("a@b.com")
+
+    body = email_sender.sent[0]["body"]
+    assert "https://app.example.com/reset-password?token=" in body
+    assert "localhost" not in body

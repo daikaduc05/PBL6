@@ -1,7 +1,8 @@
 from functools import lru_cache
 from typing import Literal
 
-from pbl6_common.config import BaseServiceSettings
+from pbl6_common.config import BaseServiceSettings, public_base_url
+from pydantic import model_validator
 
 
 class NotificationSettings(BaseServiceSettings):
@@ -51,6 +52,11 @@ class NotificationSettings(BaseServiceSettings):
     reco_promote_score: float = 80.0
     reco_review_score: float = 50.0
     reco_cache_ttl_seconds: int = 900
+
+    @model_validator(mode="after")
+    def _check_app_url(self) -> "NotificationSettings":
+        self.app_url = public_base_url(self.app_url, env=self.env, name="APP_URL")
+        return self
 
 
 @lru_cache

@@ -15,12 +15,19 @@ from pbl6_common.errors import NotFoundError
 from account.events.publisher import EventPublisherProtocol
 from account.models.user import User
 from account.repositories.protocols import UserRepositoryProtocol
+from account.services.session_cutoff import SessionCutoff
 
 
 class AdminUserService:
-    def __init__(self, users: UserRepositoryProtocol, publisher: EventPublisherProtocol):
+    def __init__(
+        self,
+        users: UserRepositoryProtocol,
+        publisher: EventPublisherProtocol,
+        cutoff: SessionCutoff | None = None,
+    ):
         self._users = users
         self._publisher = publisher
+        self._cutoff = cutoff
 
     async def list_students(
         self, *, page: int, size: int, status: str | None = None, q: str | None = None
@@ -58,6 +65,8 @@ class AdminUserService:
         # Only the LOCKED boundary is in the event contract (backend.md §6)
         # — a plain ACTIVE<->INACTIVE toggle isn't account.locked/unlocked.
         if status == "LOCKED" and previous_status != "LOCKED":
+            if self._cutoff is not None:
+                await self._cutoff.cut(user_id)
             await self._publisher.publish(
                 "account.locked",
                 {
@@ -69,6 +78,8 @@ class AdminUserService:
                 },
             )
         elif status != "LOCKED" and previous_status == "LOCKED":
+            if self._cutoff is not None:
+                await self._cutoff.restore(user_id)
             await self._publisher.publish(
                 "account.unlocked",
                 {
@@ -93,3 +104,5 @@ class AdminUserService:
         user = await self.get_student(user_id)
         user.deleted_at = datetime.now(UTC)
         await self._users.save(user)
+        if self._cutoff is not None:
+            await self._cutoff.cut(user_id)

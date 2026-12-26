@@ -9,6 +9,7 @@ T10 rate limit + security headers · T11 admin statistics fan-out.
 from __future__ import annotations
 
 import asyncio
+import logging
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -16,11 +17,12 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
-from pbl6_common.errors import NotFoundError, register_exception_handlers
+from pbl6_common.errors import NotFoundError, UnauthorizedError, register_exception_handlers
 from pbl6_common.logging import RequestIdMiddleware, configure_logging
+from pbl6_common.security import LockedUserDenylist, LockedUserDenylistProtocol
 from redis.asyncio import Redis
 
-from gateway.auth import authenticate, enforce
+from gateway.auth import GatewayUser, authenticate, enforce
 from gateway.client_ip import parse_networks, resolve_client_ip
 from gateway.config import GatewaySettings, get_settings
 from gateway.middleware import (
@@ -33,6 +35,8 @@ from gateway.proxy import forward, upstream_headers
 from gateway.routing import API_PREFIX, requirement_for, resolve_service
 from gateway.stats import collect_stats, make_fetch
 
+logger = logging.getLogger(__name__)
+
 PROXY_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
 
 
@@ -41,8 +45,9 @@ def create_app(
     *,
     transport: httpx.AsyncBaseTransport | None = None,
     counter: Counter | None = None,
+    locked_users: LockedUserDenylistProtocol | None = None,
 ) -> FastAPI:
-    """`transport` and `counter` are injection points for tests."""
+    """`transport`, `counter` and `locked_users` are injection points for tests."""
     settings = settings or get_settings()
     settings.check_production_secrets()
     configure_logging(settings.log_level)
@@ -57,6 +62,30 @@ def create_app(
     if not settings.rate_limit_enabled:
         counter = None
 
+    locked_redis: Redis | None = None
+    if locked_users is None:
+        locked_redis = Redis.from_url(
+            settings.locked_users_redis_url or settings.redis_url,
+            socket_timeout=0.5,
+            socket_connect_timeout=0.5,
+        )
+        locked_users = LockedUserDenylist(locked_redis)
+
+    async def reject_if_locked(user: GatewayUser | None) -> None:
+        """A token issued before its user was locked stays valid until it
+        expires; account lists such users so they are cut off right away."""
+        if user is None:
+            return
+        try:
+            locked = await locked_users.contains(user.user_id)
+        except Exception:
+            # Same choice as the rate limiter: Redis trouble must not take the
+            # whole API down. Login and refresh still refuse locked users.
+            logger.warning("locked-user check unavailable, request allowed")
+            return
+        if locked:
+            raise UnauthorizedError("Tài khoản đã bị khóa hoặc không còn tồn tại.")
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.http = httpx.AsyncClient(
@@ -70,6 +99,8 @@ def create_app(
             await app.state.http.aclose()
             if redis is not None:
                 await redis.aclose()
+            if locked_redis is not None:
+                await locked_redis.aclose()
 
     app = FastAPI(
         title="PBL6 API Gateway",
@@ -139,6 +170,7 @@ def create_app(
             secret=settings.jwt_secret,
             algorithm=settings.jwt_algorithm,
         )
+        await reject_if_locked(user)
         enforce(requirement_for("GET", "/admin/stats"), user)
         assert user is not None  # enforce() raised otherwise
         headers = {
@@ -166,6 +198,7 @@ def create_app(
                 algorithm=settings.jwt_algorithm,
             )
         )
+        await reject_if_locked(user)
         enforce(requirement_for(request.method, relative), user)
 
         headers = upstream_headers(

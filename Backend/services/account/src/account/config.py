@@ -1,6 +1,7 @@
 from functools import lru_cache
 
-from pbl6_common.config import BaseServiceSettings
+from pbl6_common.config import BaseServiceSettings, public_base_url
+from pydantic import model_validator
 
 
 class AccountSettings(BaseServiceSettings):
@@ -12,8 +13,9 @@ class AccountSettings(BaseServiceSettings):
     requires env vars; real values live only in .env.
 
     frontend_base_url: used to build the reset link emailed to the user
-    (`{frontend_base_url}/reset-password?token=...`). There's no gateway
-    yet (T08/T09) so this points at the Next.js app directly.
+    (`{frontend_base_url}/reset-password?token=...`), i.e. the public address
+    of the Next.js app. docker-compose.prod.yml fills it from PUBLIC_APP_URL;
+    in production a localhost value is refused at startup.
     """
 
     smtp_host: str = "smtp.gmail.com"
@@ -28,6 +30,13 @@ class AccountSettings(BaseServiceSettings):
     # the window blocks further attempts for that email until it ends.
     login_max_failures: int = 5
     login_lock_seconds: int = 900
+
+    @model_validator(mode="after")
+    def _check_frontend_base_url(self) -> "AccountSettings":
+        self.frontend_base_url = public_base_url(
+            self.frontend_base_url, env=self.env, name="FRONTEND_BASE_URL"
+        )
+        return self
 
 
 @lru_cache

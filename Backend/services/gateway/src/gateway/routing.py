@@ -32,6 +32,7 @@ _ROUTES: list[tuple[re.Pattern[str], str]] = [
     (_rule(r"/users(/.*)?"), "account"),
     (_rule(r"/admin/users(/.*)?"), "account"),
     (_rule(r"/admin/editors(/.*)?"), "account"),
+    (_rule(r"/admin/audit-logs(/.*)?"), "account"),
     # learning — before content's /lessons prefix
     (_rule(rf"/lessons/{_ID}/(comments|favorite)(/.*)?"), "learning"),
     (_rule(r"/quizzes(/.*)?"), "learning"),
@@ -100,6 +101,7 @@ _POLICIES: list[tuple[set[str], re.Pattern[str], Requirement]] = [
     (_ANY, _rule(r"/users/me(/.*)?"), LOGGED_IN),
     (_ANY, _rule(r"/admin/users(/.*)?"), ADMIN_ONLY),
     (_ANY, _rule(r"/admin/editors(/.*)?"), ADMIN_ONLY),
+    (_ANY, _rule(r"/admin/audit-logs(/.*)?"), ADMIN_ONLY),
     # gateway's own aggregate (T11)
     (_ANY, _rule(r"/admin/stats"), STAFF),
     # content — moderation

@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 import pytest
 from account.models.user import User
 from account.services.admin_editor_service import AdminEditorService
+from account.services.session_cutoff import SessionCutoff
 from pbl6_common.errors import ConflictError, NotFoundError
 from pbl6_common.security import verify_password
 
@@ -210,3 +211,75 @@ async def test_delete_editor_soft_deletes():
     await service.delete_editor(editor.id)
     with pytest.raises(NotFoundError):
         await service.get_editor(editor.id)
+
+
+# --- session cutoff: a locked or deleted user's live access tokens stop working
+
+
+class MemoryDenylist:
+    def __init__(self, broken: bool = False):
+        self.entries: dict[str, int] = {}
+        self.broken = broken
+
+    async def add(self, user_id: str, *, ttl_seconds: int) -> None:
+        if self.broken:
+            raise ConnectionError("redis down")
+        self.entries[user_id] = ttl_seconds
+
+    async def remove(self, user_id: str) -> None:
+        if self.broken:
+            raise ConnectionError("redis down")
+        self.entries.pop(user_id, None)
+
+    async def contains(self, user_id: str) -> bool:
+        return user_id in self.entries
+
+
+def make_service_with_cutoff(broken: bool = False):
+    users, publisher = FakeUserRepository(), FakeEventPublisher()
+    denylist = MemoryDenylist(broken)
+    service = AdminEditorService(
+        users=users, publisher=publisher, cutoff=SessionCutoff(denylist, ttl_seconds=900)
+    )
+    return service, users, denylist
+
+
+@pytest.mark.asyncio
+async def test_locking_cuts_off_live_sessions():
+    service, users, denylist = make_service_with_cutoff()
+    user = users.seed(role="EDITOR", status="ACTIVE")
+    await service.set_status(user.id, status="LOCKED")
+    assert denylist.entries == {str(user.id): 900}
+
+
+@pytest.mark.asyncio
+async def test_unlocking_restores_access():
+    service, users, denylist = make_service_with_cutoff()
+    user = users.seed(role="EDITOR", status="ACTIVE")
+    await service.set_status(user.id, status="LOCKED")
+    await service.set_status(user.id, status="ACTIVE")
+    assert denylist.entries == {}
+
+
+@pytest.mark.asyncio
+async def test_plain_active_inactive_toggle_leaves_sessions_alone():
+    service, users, denylist = make_service_with_cutoff()
+    user = users.seed(role="EDITOR", status="ACTIVE")
+    await service.set_status(user.id, status="INACTIVE")
+    assert denylist.entries == {}
+
+
+@pytest.mark.asyncio
+async def test_deleting_cuts_off_live_sessions():
+    service, users, denylist = make_service_with_cutoff()
+    user = users.seed(role="EDITOR")
+    await service.delete_editor(user.id)
+    assert str(user.id) in denylist.entries
+
+
+@pytest.mark.asyncio
+async def test_lock_still_saved_when_denylist_is_down():
+    service, users, _ = make_service_with_cutoff(broken=True)
+    user = users.seed(role="EDITOR", status="ACTIVE")
+    updated = await service.set_status(user.id, status="LOCKED")
+    assert updated.status == "LOCKED"
