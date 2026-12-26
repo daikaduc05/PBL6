@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import * as React from "react";
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { Chip, Empty, ErrorView, Loading, Page, PageHeader, styles as ui } from "@/components/ui";
+import { Plop } from "@/components/motion";
 import { errorMessage } from "@/lib/api";
 import { useDeleteNotification, useMarkAllRead, useMarkRead, useNotifications } from "@/lib/queries";
 import { colors, fonts, formatDateTime, radius, shadow, space } from "@/lib/theme";
@@ -68,52 +69,54 @@ export default function NotificationsScreen() {
         data={items}
         keyExtractor={(n) => n.id}
         ListHeaderComponent={header}
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const ic = ICON[item.type] ?? { name: "notifications" as const, bg: colors.surface2, fg: colors.textMuted };
           return (
-            <Pressable
-              onPress={() => !item.is_read && markRead.mutate(item.id)}
-              onLongPress={() => confirmDelete(item)}
-              accessibilityRole="button"
-              accessibilityHint="Nhấn giữ để xoá"
-              style={[
-                {
-                  flexDirection: "row",
-                  gap: space(3.5),
-                  padding: space(4),
-                  borderRadius: radius.lg,
-                  backgroundColor: colors.surface,
-                },
-                item.is_read ? shadow.sm : [shadow.md, { borderWidth: 3, borderColor: "rgba(98,71,224,0.25)" }],
-              ]}
-            >
-              <View
+            <Plop index={index}>
+              <Pressable
+                onPress={() => !item.is_read && markRead.mutate(item.id)}
+                onLongPress={() => confirmDelete(item)}
+                accessibilityRole="button"
+                accessibilityHint="Nhấn giữ để xoá"
                 style={[
                   {
-                    width: 48,
-                    height: 48,
-                    borderRadius: radius.md,
-                    backgroundColor: ic.bg,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    transform: [{ rotate: "-6deg" }],
+                    flexDirection: "row",
+                    gap: space(3.5),
+                    padding: space(4),
+                    borderRadius: radius.lg,
+                    backgroundColor: colors.surface,
                   },
-                  shadow.fill,
+                  item.is_read ? shadow.sm : [shadow.md, { borderWidth: 3, borderColor: "rgba(98,71,224,0.25)" }],
                 ]}
               >
-                <Ionicons name={ic.name} size={24} color={ic.fg} />
-              </View>
-              <View style={{ flex: 1, gap: space(1) }}>
-                <Text style={[ui.h3, { fontFamily: item.is_read ? fonts.bodyBold : fonts.display }]}>{item.title}</Text>
-                <Text style={[ui.body, { color: colors.textMuted }]}>{item.content}</Text>
-                <Text style={ui.caption}>{formatDateTime(item.created_at)}</Text>
-              </View>
-              {!item.is_read ? (
                 <View
-                  style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: colors.primary, marginTop: 6 }}
-                />
-              ) : null}
-            </Pressable>
+                  style={[
+                    {
+                      width: 48,
+                      height: 48,
+                      borderRadius: radius.md,
+                      backgroundColor: ic.bg,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      transform: [{ rotate: "-6deg" }],
+                    },
+                    shadow.fill,
+                  ]}
+                >
+                  <Ionicons name={ic.name} size={24} color={ic.fg} />
+                </View>
+                <View style={{ flex: 1, gap: space(1) }}>
+                  <Text style={[ui.h3, { fontFamily: item.is_read ? fonts.bodyBold : fonts.display }]}>{item.title}</Text>
+                  <Text style={[ui.body, { color: colors.textMuted }]}>{item.content}</Text>
+                  <Text style={ui.caption}>{formatDateTime(item.created_at)}</Text>
+                </View>
+                {!item.is_read ? (
+                  <View
+                    style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: colors.primary, marginTop: 6 }}
+                  />
+                ) : null}
+              </Pressable>
+            </Plop>
           );
         }}
         ListEmptyComponent={

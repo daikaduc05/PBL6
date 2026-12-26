@@ -3,6 +3,7 @@ import { Image } from "expo-image";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { AudioPlayer, CourseNav, FavoriteButton, LessonBody, LevelPips, VipGate } from "@/components/feature";
+import { Float, Plop, RiseIn } from "@/components/motion";
 import { Button, Card, ErrorView, Loading, Page, VipBadge, styles as ui } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { useLesson, useLessonMedia, useProfile } from "@/lib/queries";
@@ -39,7 +40,7 @@ export default function LessonDetailScreen() {
         <CourseNav id={l.id} />
 
         {/* Title piece: the lesson's level colour as a big paper slab. */}
-        <View style={[s.slab, { backgroundColor: info.clay }, shadow.fill]}>
+        <Plop style={[s.slab, { backgroundColor: info.clay }, shadow.fill]}>
           <View style={[s.disc, { right: -40, top: -40, width: 150, height: 150 }]} />
           <View style={[s.disc, { right: 80, bottom: -50, width: 100, height: 100, opacity: 0.75 }]} />
           <View style={s.slabTop}>
@@ -58,7 +59,7 @@ export default function LessonDetailScreen() {
               Đăng ngày {formatDate(l.created_at)}
             </Text>
           </View>
-        </View>
+        </Plop>
 
         {locked ? (
           <VipGate />
@@ -85,14 +86,20 @@ export default function LessonDetailScreen() {
                 />
               </View>
             ))}
-            <Card style={{ padding: space(5) }}>
-              <LessonBody body={l.body} />
-            </Card>
+            <RiseIn>
+              <Card style={{ padding: space(5) }}>
+                <LessonBody body={l.body} />
+              </Card>
+            </RiseIn>
 
             {/* Quiz call to action: the next step, as the loudest piece. */}
             <View style={[s.quiz, shadow.primary]}>
-              <View style={[s.float, { right: -18, top: -24, width: 96, height: 96, borderRadius: radius.lg }]} />
-              <View
+              <Float
+                rotate={14}
+                style={[s.float, { right: -18, top: -24, width: 96, height: 96, borderRadius: radius.lg }]}
+              />
+              <Float
+                delay={2000}
                 style={[
                   s.float,
                   {
@@ -147,7 +154,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.primary,
     overflow: "hidden",
   },
-  float: { position: "absolute", backgroundColor: colors.secondary, transform: [{ rotate: "14deg" }] },
+  float: { position: "absolute", backgroundColor: colors.secondary },
   puzzle: {
     width: 56,
     height: 56,

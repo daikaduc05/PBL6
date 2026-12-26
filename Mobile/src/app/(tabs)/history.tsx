@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import * as React from "react";
 import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { LevelPips } from "@/components/feature";
+import { Plop } from "@/components/motion";
 import {
   Button,
   Empty,
@@ -78,66 +79,68 @@ export default function HistoryScreen() {
         data={items}
         keyExtractor={(h) => h.id}
         ListHeaderComponent={header}
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const done = item.highest_score >= passScore;
           const info = item.level ? levelInfo(item.level) : null;
           return (
-            <Pressable
-              onPress={() => router.push(`/lessons/${item.lesson_id}`)}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                {
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: space(3),
-                  padding: space(4),
-                  borderRadius: radius.lg,
-                  backgroundColor: colors.surface,
-                },
-                pressed ? shadow.sm : shadow.md,
-              ]}
-            >
-              <View
-                style={{
-                  width: 6,
-                  alignSelf: "stretch",
-                  borderRadius: 3,
-                  backgroundColor: info?.clay ?? colors.border,
-                }}
-              />
-              <View style={{ flex: 1, gap: space(1.5) }}>
-                {item.level ? <LevelPips level={item.level} color={info?.color} /> : null}
-                <Text style={ui.h3} numberOfLines={2}>
-                  {item.lesson_title ?? "Bài học"}
-                </Text>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: space(1.5) }}>
-                  <Ionicons name="calendar-outline" size={14} color={colors.textMuted} />
-                  <Text style={ui.muted}>{formatDate(item.completed_at)}</Text>
-                </View>
-              </View>
-              <View style={{ alignItems: "center", gap: 2 }}>
+            <Plop index={index}>
+              <Pressable
+                onPress={() => router.push(`/lessons/${item.lesson_id}`)}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  {
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: space(3),
+                    padding: space(4),
+                    borderRadius: radius.lg,
+                    backgroundColor: colors.surface,
+                  },
+                  pressed ? shadow.sm : shadow.md,
+                ]}
+              >
                 <View
-                  style={[
-                    {
-                      width: 60,
-                      height: 60,
-                      borderRadius: 30,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor: done ? colors.mint : colors.tangerine,
-                    },
-                    shadow.fill,
-                  ]}
-                >
-                  <Text style={{ fontFamily: fonts.displayHeavy, fontSize: 22, color: colors.text }}>
-                    {Math.round(item.highest_score)}
+                  style={{
+                    width: 6,
+                    alignSelf: "stretch",
+                    borderRadius: 3,
+                    backgroundColor: info?.clay ?? colors.border,
+                  }}
+                />
+                <View style={{ flex: 1, gap: space(1.5) }}>
+                  {item.level ? <LevelPips level={item.level} color={info?.color} /> : null}
+                  <Text style={ui.h3} numberOfLines={2}>
+                    {item.lesson_title ?? "Bài học"}
+                  </Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: space(1.5) }}>
+                    <Ionicons name="calendar-outline" size={14} color={colors.textMuted} />
+                    <Text style={ui.muted}>{formatDate(item.completed_at)}</Text>
+                  </View>
+                </View>
+                <View style={{ alignItems: "center", gap: 2 }}>
+                  <View
+                    style={[
+                      {
+                        width: 60,
+                        height: 60,
+                        borderRadius: 30,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: done ? colors.mint : colors.tangerine,
+                      },
+                      shadow.fill,
+                    ]}
+                  >
+                    <Text style={{ fontFamily: fonts.displayHeavy, fontSize: 22, color: colors.text }}>
+                      {Math.round(item.highest_score)}
+                    </Text>
+                  </View>
+                  <Text style={[ui.caption, { color: done ? colors.success : colors.warning }]}>
+                    {done ? "Đã đạt" : "Ôn lại"}
                   </Text>
                 </View>
-                <Text style={[ui.caption, { color: done ? colors.success : colors.warning }]}>
-                  {done ? "Đã đạt" : "Ôn lại"}
-                </Text>
-              </View>
-            </Pressable>
+              </Pressable>
+            </Plop>
           );
         }}
         ListEmptyComponent={

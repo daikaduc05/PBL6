@@ -1,7 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Tabs, router } from "expo-router";
+import * as React from "react";
 import { Pressable, Text, View, type ColorValue } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Wiggle } from "@/components/motion";
 import { useAuth } from "@/lib/auth";
 import { useUnreadCount } from "@/lib/queries";
 import { colors, fonts, shellHeader } from "@/lib/theme";
@@ -22,6 +24,14 @@ function icon(active: IconName, idle: IconName) {
 
 /** The web header's bell: unread count on a sunshine-yellow dot. */
 function Bell({ unread }: { unread: number }) {
+  // Rings (animate-wiggle) when the unread count goes up, not on every render.
+  const [seen, setSeen] = React.useState(unread);
+  const [rings, setRings] = React.useState(0);
+  if (unread !== seen) {
+    // Adjusting state while rendering, React's pattern for "react to a prop change".
+    setSeen(unread);
+    if (unread > seen) setRings(rings + 1);
+  }
   return (
     <Pressable
       onPress={() => router.push("/notifications")}
@@ -30,7 +40,9 @@ function Bell({ unread }: { unread: number }) {
       accessibilityLabel={unread ? `Thông báo, ${unread} chưa đọc` : "Thông báo"}
       style={{ marginRight: 16, width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
     >
-      <Ionicons name="notifications" size={24} color={colors.primaryForeground} />
+      <Wiggle trigger={rings}>
+        <Ionicons name="notifications" size={24} color={colors.primaryForeground} />
+      </Wiggle>
       {unread ? (
         <View
           style={{

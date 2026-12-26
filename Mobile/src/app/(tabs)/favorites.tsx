@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { FlatList, RefreshControl, View } from "react-native";
 import { LessonCard } from "@/components/feature";
 import { Button, Empty, ErrorView, Loading, Page, PageHeader, styles as ui } from "@/components/ui";
+import { Plop } from "@/components/motion";
 import { errorMessage } from "@/lib/api";
 import { useFavorites, useProfile } from "@/lib/queries";
 import { formatDate, space } from "@/lib/theme";
@@ -31,12 +32,14 @@ export default function FavoritesScreen() {
             <PageHeader title="Bài học yêu thích" description="Những bài bạn đã lưu để ôn lại bất cứ lúc nào." />
           </View>
         }
-        renderItem={({ item }) => (
-          <LessonCard
-            lesson={item}
-            locked={item.access === "vip" && profile !== undefined && !isVip}
-            subtitle={item.favorited_at ? `Đã lưu ngày ${formatDate(item.favorited_at)}` : undefined}
-          />
+        renderItem={({ item, index }) => (
+          <Plop index={index}>
+            <LessonCard
+              lesson={item}
+              locked={item.access === "vip" && profile !== undefined && !isVip}
+              subtitle={item.favorited_at ? `Đã lưu ngày ${formatDate(item.favorited_at)}` : undefined}
+            />
+          </Plop>
         )}
         ListEmptyComponent={
           <Empty

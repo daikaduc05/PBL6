@@ -2,6 +2,7 @@ import * as React from "react";
 import { ActivityIndicator, FlatList, RefreshControl, ScrollView, Text, View } from "react-native";
 import { LessonCard } from "@/components/feature";
 import { Button, Chip, Empty, ErrorView, Loading, Page, PageHeader, SearchField, styles as ui } from "@/components/ui";
+import { Plop } from "@/components/motion";
 import { errorMessage } from "@/lib/api";
 import { useCategories, useLessons, useProfile, type LessonFilter } from "@/lib/queries";
 import { LEVELS, colors, space } from "@/lib/theme";
@@ -103,8 +104,10 @@ export default function LessonsScreen() {
         contentContainerStyle={[ui.content, { flexGrow: 1 }]}
         data={items}
         keyExtractor={(l) => l.id}
-        renderItem={({ item }) => (
-          <LessonCard lesson={item} locked={item.access === "vip" && profile !== undefined && !isVip} />
+        renderItem={({ item, index }) => (
+          <Plop index={index}>
+            <LessonCard lesson={item} locked={item.access === "vip" && profile !== undefined && !isVip} />
+          </Plop>
         )}
         ListHeaderComponent={header}
         ListEmptyComponent={

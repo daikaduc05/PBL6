@@ -3,6 +3,7 @@ import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { router } from "expo-router";
 import * as React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Float, Plop, PopOnChange } from "@/components/motion";
 import { Badge, Button, Card, VipBadge, styles as ui } from "@/components/ui";
 import { locate, perWeek } from "@/lib/courses";
 import { useFavoriteStatus, useToggleFavorite } from "@/lib/queries";
@@ -116,21 +117,28 @@ export function FavoriteButton({ lessonId, onClay = false }: { lessonId: string;
   const { data } = useFavoriteStatus(lessonId);
   const toggle = useToggleFavorite(lessonId);
   const fav = Boolean(data?.is_favorite);
+  // Pops when a lesson is saved, not when it is removed (animate-pop on the web).
+  const [saves, setSaves] = React.useState(0);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: fav }}
       accessibilityLabel={fav ? "Bỏ yêu thích" : "Lưu vào mục yêu thích"}
       hitSlop={6}
-      onPress={() => toggle.mutate(fav)}
+      onPress={() => {
+        if (!fav) setSaves((n) => n + 1);
+        toggle.mutate(fav);
+      }}
       disabled={toggle.isPending}
       style={[s.fav, onClay ? [{ backgroundColor: colors.surface }, shadow.sm] : { backgroundColor: colors.surface2 }]}
     >
-      <Ionicons
-        name={fav ? "bookmark" : "bookmark-outline"}
-        size={20}
-        color={fav ? colors.primary : colors.textMuted}
-      />
+      <PopOnChange trigger={saves}>
+        <Ionicons
+          name={fav ? "bookmark" : "bookmark-outline"}
+          size={20}
+          color={fav ? colors.primary : colors.textMuted}
+        />
+      </PopOnChange>
     </Pressable>
   );
 }
@@ -204,13 +212,13 @@ const VIP_PERKS = [
 /** The reward colour owns this whole piece: a sunshine-yellow slab and a crown. */
 export function VipGate() {
   return (
-    <View style={[s.vip, shadow.fill]}>
+    <Plop style={[s.vip, shadow.fill]}>
       <View style={[s.vipDisc]} />
       <View style={{ alignItems: "center", gap: space(4) }}>
         <View>
-          <View style={[s.crownTile, shadow.md]}>
+          <Float rotate={-8} style={[s.crownTile, shadow.md]}>
             <Ionicons name="trophy" size={46} color={colors.warning} />
-          </View>
+          </Float>
           <View style={s.lockDot}>
             <Ionicons name="lock-closed" size={18} color={colors.surface} />
           </View>
@@ -243,7 +251,7 @@ export function VipGate() {
           Kích hoạt tức thì · Học mọi lúc mọi nơi
         </Text>
       </View>
-    </View>
+    </Plop>
   );
 }
 
@@ -573,7 +581,6 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
-    transform: [{ rotate: "-8deg" }],
   },
   lockDot: {
     position: "absolute",

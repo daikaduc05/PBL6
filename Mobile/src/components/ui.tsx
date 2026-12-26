@@ -12,6 +12,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from "react-native";
+import { Float, RiseIn, WiggleOnMount } from "@/components/motion";
 import { colors, fonts, radius, shadow, space, type } from "@/lib/theme";
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -52,13 +53,13 @@ export function PageHeader({
   right?: React.ReactNode;
 }) {
   return (
-    <View style={{ gap: space(1.5) }}>
+    <RiseIn style={{ gap: space(1.5) }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space(3) }}>
         <Text style={[styles.h1, { flex: 1 }]}>{title}</Text>
         {right}
       </View>
       {description ? <Text style={styles.lead}>{description}</Text> : null}
-    </View>
+    </RiseIn>
   );
 }
 
@@ -332,7 +333,9 @@ export function ErrorView({
 }) {
   return (
     <View style={styles.center} accessibilityRole="alert">
-      <StateTile icon="warning" bg={colors.danger} rotate="0deg" />
+      <WiggleOnMount>
+        <StateTile icon="warning" bg={colors.danger} rotate="0deg" />
+      </WiggleOnMount>
       <Text style={[styles.h2, { textAlign: "center" }]}>{title}</Text>
       <Text style={[styles.muted, { textAlign: "center" }]}>{message}</Text>
       {onRetry ? <Button title="Thử lại" icon="refresh" variant="outline" onPress={onRetry} /> : null}
@@ -353,7 +356,10 @@ export function Empty({
 }) {
   return (
     <View style={[styles.center, styles.emptyBox]}>
-      <StateTile icon={icon} bg={colors.primary} />
+      {/* Floats with its tilt, like the web's empty state (animate-float, --r:-6deg). */}
+      <Float rotate={-6}>
+        <StateTile icon={icon} bg={colors.primary} rotate="0deg" />
+      </Float>
       <Text style={[styles.h2, { textAlign: "center" }]}>{title}</Text>
       {hint ? <Text style={[styles.muted, { textAlign: "center" }]}>{hint}</Text> : null}
       {action}

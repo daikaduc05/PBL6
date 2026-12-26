@@ -2,6 +2,7 @@ import { Link } from "expo-router";
 import * as React from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Float, Plop, RiseIn, Shake } from "@/components/motion";
 import { Banner, Button, Card, Field, Logo, Page, styles as ui } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -16,19 +17,25 @@ export default function LoginScreen() {
   const [errors, setErrors] = React.useState<{ email?: string; password?: string }>({});
   const [formError, setFormError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
+  // Bumped on every refused attempt: the form shakes, as on the web.
+  const [shakes, setShakes] = React.useState(0);
 
   async function submit() {
     const e: typeof errors = {};
     if (!EMAIL_RE.test(email.trim())) e.email = "Email không hợp lệ.";
     if (!password) e.password = "Vui lòng nhập mật khẩu.";
     setErrors(e);
-    if (Object.keys(e).length) return;
+    if (Object.keys(e).length) {
+      setShakes((n) => n + 1);
+      return;
+    }
     setBusy(true);
     setFormError(null);
     try {
       await login(email.trim(), password);
     } catch (err) {
       setFormError(errorMessage(err));
+      setShakes((n) => n + 1);
     } finally {
       setBusy(false);
     }
@@ -43,21 +50,14 @@ export default function LoginScreen() {
             keyboardShouldPersistTaps="handled"
           >
             {/* The web's violet welcome sheet, with paper cut-outs of the app's pieces. */}
-            <View style={[s.hero, shadow.primary]}>
-              <View
-                style={[
-                  s.piece,
-                  {
-                    right: 22,
-                    top: 18,
-                    width: 58,
-                    height: 58,
-                    backgroundColor: colors.secondary,
-                    transform: [{ rotate: "12deg" }],
-                  },
-                ]}
+            <RiseIn style={[s.hero, shadow.primary]}>
+              {/* The cut-outs bob slowly, out of step (animate-float). */}
+              <Float
+                rotate={12}
+                style={[s.piece, { right: 22, top: 18, width: 58, height: 58, backgroundColor: colors.secondary }]}
               />
-              <View
+              <Float
+                delay={1200}
                 style={[
                   s.piece,
                   { right: 92, top: 62, width: 34, height: 34, borderRadius: 17, backgroundColor: colors.mint },
@@ -83,45 +83,49 @@ export default function LoginScreen() {
               <Text style={[ui.body, { color: "rgba(255,255,255,0.85)" }]}>
                 Bài học theo chủ đề TOEIC, IELTS, giao tiếp, kèm trắc nghiệm chấm điểm ngay.
               </Text>
-            </View>
+            </RiseIn>
 
-            <Card style={{ gap: space(4), padding: space(5) }}>
-              <View style={{ gap: space(1) }}>
-                <Text style={ui.h2}>Đăng nhập</Text>
-                <Text style={ui.muted}>Đăng nhập để tiếp tục lộ trình học của bạn.</Text>
-              </View>
-              {formError ? <Banner tone="error" text={formError} /> : null}
-              <Field
-                label="Email"
-                value={email}
-                onChangeText={setEmail}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                autoComplete="email"
-                placeholder="ban@vidu.com"
-                error={errors.email}
-              />
-              <Field
-                label="Mật khẩu"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                autoComplete="password"
-                placeholder="••••••••"
-                error={errors.password}
-                onSubmitEditing={submit}
-              />
-              <Link href="/forgot-password" style={s.link}>
-                Quên mật khẩu?
-              </Link>
-              <Button title="Đăng nhập" size="lg" onPress={submit} loading={busy} />
-              <Text style={[ui.muted, { textAlign: "center" }]}>
-                Chưa có tài khoản?{" "}
-                <Link href="/register" style={s.link}>
-                  Đăng ký
-                </Link>
-              </Text>
-            </Card>
+            <Plop index={1}>
+              <Shake trigger={shakes}>
+                <Card style={{ gap: space(4), padding: space(5) }}>
+                  <View style={{ gap: space(1) }}>
+                    <Text style={ui.h2}>Đăng nhập</Text>
+                    <Text style={ui.muted}>Đăng nhập để tiếp tục lộ trình học của bạn.</Text>
+                  </View>
+                  {formError ? <Banner tone="error" text={formError} /> : null}
+                  <Field
+                    label="Email"
+                    value={email}
+                    onChangeText={setEmail}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    autoComplete="email"
+                    placeholder="ban@vidu.com"
+                    error={errors.email}
+                  />
+                  <Field
+                    label="Mật khẩu"
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry
+                    autoComplete="password"
+                    placeholder="••••••••"
+                    error={errors.password}
+                    onSubmitEditing={submit}
+                  />
+                  <Link href="/forgot-password" style={s.link}>
+                    Quên mật khẩu?
+                  </Link>
+                  <Button title="Đăng nhập" size="lg" onPress={submit} loading={busy} />
+                  <Text style={[ui.muted, { textAlign: "center" }]}>
+                    Chưa có tài khoản?{" "}
+                    <Link href="/register" style={s.link}>
+                      Đăng ký
+                    </Link>
+                  </Text>
+                </Card>
+              </Shake>
+            </Plop>
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>

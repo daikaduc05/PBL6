@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import * as React from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
+import { CrumbBurst, Plop, Pop, SlideIn, useCountUp } from "@/components/motion";
 import { Banner, Button, Card, Empty, ErrorView, Loading, Page, ProgressBar, styles as ui } from "@/components/ui";
 import { ApiError, errorMessage } from "@/lib/api";
 import { useLessonQuiz, useSubmitQuiz } from "@/lib/queries";
@@ -28,6 +29,8 @@ export default function QuizScreen() {
   const submit = useSubmitQuiz();
   const [answers, setAnswers] = React.useState<Record<string, string[]>>({});
   const [current, setCurrent] = React.useState(0);
+  // Which side the next question slides in from (animate-slide-next / -prev).
+  const [from, setFrom] = React.useState<"right" | "left">("right");
   const [result, setResult] = React.useState<QuizResult | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [startedAt, setStartedAt] = React.useState(() => Date.now());
@@ -70,6 +73,7 @@ export default function QuizScreen() {
   }
 
   function goTo(i: number) {
+    setFrom(i < current ? "left" : "right");
     setCurrent(i);
     scroll.current?.scrollTo({ y: 0, animated: true });
   }
@@ -138,13 +142,15 @@ export default function QuizScreen() {
               </View>
             </View>
 
-            <QuestionCard
-              question={question}
-              index={current}
-              total={total}
-              selected={answers[question.id] ?? []}
-              onChoose={(optionId) => choose(question, optionId)}
-            />
+            <SlideIn key={question.id} from={from}>
+              <QuestionCard
+                question={question}
+                index={current}
+                total={total}
+                selected={answers[question.id] ?? []}
+                onChoose={(optionId) => choose(question, optionId)}
+              />
+            </SlideIn>
 
             <View style={{ flexDirection: "row", gap: space(3) }}>
               <Button
@@ -336,18 +342,22 @@ function ResultView({
   const passed = result.passed;
   const fg = passed ? colors.text : colors.secondaryForeground;
   const byQuestion = new Map(result.results.map((r) => [r.question_id, r]));
+  const shownScore = useCountUp(Math.round(result.score));
   return (
     <>
-      <View style={[s.score, { backgroundColor: passed ? colors.mint : colors.secondary }, shadow.fill]}>
+      <Plop style={[s.score, { backgroundColor: passed ? colors.mint : colors.secondary }, shadow.fill]}>
         <View style={s.scoreDisc} />
-        <View style={[s.scoreTile, shadow.md]}>
-          <Ionicons name={passed ? "trophy" : "leaf"} size={48} color={passed ? colors.warning : colors.success} />
-        </View>
+        {passed ? <CrumbBurst /> : null}
+        <Pop delay={120}>
+          <View style={[s.scoreTile, shadow.md]}>
+            <Ionicons name={passed ? "trophy" : "leaf"} size={48} color={passed ? colors.warning : colors.success} />
+          </View>
+        </Pop>
         <Text style={[ui.h2, { color: fg, textAlign: "center" }]}>
           {passed ? "Xuất sắc, bạn đã đạt!" : "Chưa đạt, thử lại nhé!"}
         </Text>
         <Text style={{ fontFamily: fonts.displayHeavy, fontSize: 72, lineHeight: 78, color: fg }}>
-          {Math.round(result.score)}
+          {shownScore}
           <Text style={{ fontSize: 32, opacity: 0.6 }}>/100</Text>
         </Text>
         <Text style={[ui.lead, { color: fg }]}>
@@ -367,7 +377,7 @@ function ResultView({
             style={{ borderColor: "transparent" }}
           />
         </View>
-      </View>
+      </Plop>
 
       <Text style={[ui.h2, { marginTop: space(2) }]}>Xem lại đáp án · {quizTitle}</Text>
       {questions.map((qq, idx) => {
@@ -376,47 +386,49 @@ function ResultView({
         const selected = answers[qq.id] ?? [];
         const { passage, prompt } = splitQuestion(qq.content);
         return (
-          <Card key={qq.id} style={{ padding: space(5), gap: space(3.5) }}>
-            <View style={{ flexDirection: "row", gap: space(3), alignItems: "flex-start" }}>
-              <View style={[s.verdict, { backgroundColor: ok ? colors.success : colors.danger }]}>
-                <Ionicons name={ok ? "checkmark" : "close"} size={22} color="#fff" />
-              </View>
-              <View style={{ flex: 1, gap: space(1) }}>
-                <Text style={[ui.caption, { fontSize: 13 }]}>
-                  Câu {idx + 1} · {ok ? "Chính xác" : "Chưa đúng"}
-                </Text>
-                {passage ? (
-                  <Text style={ui.muted} numberOfLines={4}>
-                    {passage}
-                  </Text>
-                ) : null}
-                <Text style={{ fontFamily: fonts.display, fontSize: 18, lineHeight: 24, color: colors.text }}>
-                  {prompt}
-                </Text>
-              </View>
-            </View>
-            {qq.options.map((o, i) => {
-              const isCorrect = res?.correct_option_ids.includes(o.id);
-              const isSel = selected.includes(o.id);
-              const tone = isCorrect
-                ? { border: colors.success, bg: "rgba(17,134,95,0.1)", dot: colors.success, fg: "#fff" }
-                : isSel
-                  ? { border: colors.danger, bg: "rgba(214,52,61,0.08)", dot: colors.danger, fg: "#fff" }
-                  : { border: "transparent", bg: "rgba(242,234,219,0.6)", dot: colors.surface, fg: colors.textMuted };
-              return (
-                <View key={o.id} style={[s.review, { borderColor: tone.border, backgroundColor: tone.bg }]}>
-                  <View style={[s.reviewLetter, { backgroundColor: tone.dot }]}>
-                    <Text style={{ fontFamily: fonts.displayHeavy, fontSize: 15, color: tone.fg }}>
-                      {String.fromCharCode(65 + i)}
-                    </Text>
-                  </View>
-                  <Text style={[ui.body, { flex: 1, fontFamily: fonts.bodyBold }]}>{o.content}</Text>
-                  {isCorrect ? <Ionicons name="checkmark-circle" size={22} color={colors.success} /> : null}
-                  {isSel && !isCorrect ? <Ionicons name="close-circle" size={22} color={colors.danger} /> : null}
+          <Plop key={qq.id} index={idx}>
+            <Card style={{ padding: space(5), gap: space(3.5) }}>
+              <View style={{ flexDirection: "row", gap: space(3), alignItems: "flex-start" }}>
+                <View style={[s.verdict, { backgroundColor: ok ? colors.success : colors.danger }]}>
+                  <Ionicons name={ok ? "checkmark" : "close"} size={22} color="#fff" />
                 </View>
-              );
-            })}
-          </Card>
+                <View style={{ flex: 1, gap: space(1) }}>
+                  <Text style={[ui.caption, { fontSize: 13 }]}>
+                    Câu {idx + 1} · {ok ? "Chính xác" : "Chưa đúng"}
+                  </Text>
+                  {passage ? (
+                    <Text style={ui.muted} numberOfLines={4}>
+                      {passage}
+                    </Text>
+                  ) : null}
+                  <Text style={{ fontFamily: fonts.display, fontSize: 18, lineHeight: 24, color: colors.text }}>
+                    {prompt}
+                  </Text>
+                </View>
+              </View>
+              {qq.options.map((o, i) => {
+                const isCorrect = res?.correct_option_ids.includes(o.id);
+                const isSel = selected.includes(o.id);
+                const tone = isCorrect
+                  ? { border: colors.success, bg: "rgba(17,134,95,0.1)", dot: colors.success, fg: "#fff" }
+                  : isSel
+                    ? { border: colors.danger, bg: "rgba(214,52,61,0.08)", dot: colors.danger, fg: "#fff" }
+                    : { border: "transparent", bg: "rgba(242,234,219,0.6)", dot: colors.surface, fg: colors.textMuted };
+                return (
+                  <View key={o.id} style={[s.review, { borderColor: tone.border, backgroundColor: tone.bg }]}>
+                    <View style={[s.reviewLetter, { backgroundColor: tone.dot }]}>
+                      <Text style={{ fontFamily: fonts.displayHeavy, fontSize: 15, color: tone.fg }}>
+                        {String.fromCharCode(65 + i)}
+                      </Text>
+                    </View>
+                    <Text style={[ui.body, { flex: 1, fontFamily: fonts.bodyBold }]}>{o.content}</Text>
+                    {isCorrect ? <Ionicons name="checkmark-circle" size={22} color={colors.success} /> : null}
+                    {isSel && !isCorrect ? <Ionicons name="close-circle" size={22} color={colors.danger} /> : null}
+                  </View>
+                );
+              })}
+            </Card>
+          </Plop>
         );
       })}
     </>
