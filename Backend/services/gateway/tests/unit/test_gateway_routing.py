@@ -11,6 +11,7 @@ from gateway.routing import ADMIN_ONLY, LOGGED_IN, PUBLIC, STAFF, requirement_fo
         ("/admin/users", "account"),
         ("/admin/users/123/vip", "account"),
         ("/admin/editors/9/status", "account"),
+        ("/admin/audit-logs", "account"),
         ("/categories", "content"),
         ("/categories/abc", "content"),
         ("/lessons", "content"),
@@ -79,6 +80,7 @@ def test_unroutable_paths(path):
         ("POST", "/lessons/abc/reject", ADMIN_ONLY),
         ("GET", "/admin/users", ADMIN_ONLY),
         ("PATCH", "/admin/editors/1/status", ADMIN_ONLY),
+        ("GET", "/admin/audit-logs", ADMIN_ONLY),
     ],
 )
 def test_requirement_for(method, path, requirement):
