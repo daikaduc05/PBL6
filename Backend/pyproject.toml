@@ -39,5 +39,6 @@ ignore_missing_imports = true
 # Every service's Alembic directory holds a top-level `env.py` with no package
 # around it, so mypy sees "Duplicate module named env" as soon as a second
 # service gets migrations and refuses to check anything at all. Migration files
-# are also generated code that nobody hand-annotates.
-exclude = '(^|/)alembic/'
+# are also generated code that nobody hand-annotates. The same clash hits
+# pytest's `conftest.py`, which several services' test folders define.
+exclude = '(^|/)alembic/|(^|/)conftest\.py$'
