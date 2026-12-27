@@ -776,3 +776,243 @@ a {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---- Leo the lion (components/coach/lion.tsx) ------------------------
+   Every joint swings `--a` degrees either side of its rest angle `--r`, on
+   a shared beat, so a mood is just a set of angles. */
+.lion {
+  --beat: 0.42s;
+  --amp: 1;
+  overflow: visible;
+}
+@keyframes lion-swing {
+  from {
+    transform: rotate(calc(var(--r, 0deg) - var(--a, 0deg) * var(--amp)));
+  }
+  to {
+    transform: rotate(calc(var(--r, 0deg) + var(--a, 0deg) * var(--amp)));
+  }
+}
+@keyframes lion-hop {
+  from {
+    transform: translate(calc(var(--sway) * -1 * var(--amp)), 0);
+  }
+  50% {
+    transform: translateY(calc(var(--hop) * -1 * var(--amp)));
+  }
+  to {
+    transform: translate(calc(var(--sway) * var(--amp)), 0);
+  }
+}
+@keyframes lion-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes lion-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes lion-talk {
+  0%,
+  100% {
+    transform: scaleY(0.2);
+  }
+  25% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.45);
+  }
+  75% {
+    transform: scaleY(0.85);
+  }
+}
+@keyframes lion-note {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-26px);
+  }
+}
+
+.lion
+  :is(.lion-head, .lion-tail, .lion-tassel, .lion-arm-l, .lion-arm-r, .lion-leg-l, .lion-leg-r) {
+  animation: lion-swing calc(var(--n, 4) * var(--beat)) ease-in-out infinite alternate;
+}
+.lion-hop {
+  --sway: 0px;
+  --hop: 3px;
+  animation: lion-hop calc(var(--n, 4) * var(--beat)) ease-in-out infinite alternate;
+}
+.lion-head {
+  --a: 2deg;
+  transform-origin: 100px 126px;
+}
+.lion-tail {
+  --a: 9deg;
+  --n: 2;
+  transform-origin: 128px 200px;
+}
+.lion-tassel {
+  --a: 14deg;
+  --n: 2;
+  transform-origin: 130px 37px;
+}
+.lion-arm-l {
+  --r: 24deg;
+  --a: 4deg;
+  transform-origin: 73px 156px;
+}
+.lion-arm-r {
+  --r: -24deg;
+  --a: 4deg;
+  transform-origin: 127px 156px;
+}
+.lion-leg-l {
+  transform-origin: 84px 192px;
+}
+.lion-leg-r {
+  transform-origin: 116px 192px;
+}
+.lion-mane {
+  transform-origin: 100px 84px;
+}
+.lion-eyes {
+  transform-origin: 100px 80px;
+  animation: lion-blink 4.2s linear infinite;
+}
+.lion-mouth {
+  transform-origin: 100px 106px;
+  visibility: hidden;
+}
+.lion-notes {
+  visibility: hidden;
+}
+
+.lion[data-talking] .lion-smile {
+  visibility: hidden;
+}
+.lion[data-talking] .lion-mouth {
+  visibility: visible;
+  animation: lion-talk calc(1.3 * var(--beat)) ease-in-out infinite;
+}
+.lion[data-talking]:not([data-mood="dance"]) {
+  & .lion-head {
+    --a: 5deg;
+    --n: 1.5;
+  }
+  & .lion-arm-r {
+    --r: -115deg;
+    --a: 18deg;
+    --n: 1;
+  }
+}
+
+.lion[data-mood="think"] {
+  & .lion-head {
+    --r: 8deg;
+    --a: 3deg;
+  }
+  & .lion-pupils {
+    transform: translate(2px, -4px);
+  }
+  & .lion-arm-r {
+    --r: 152deg;
+    --a: 5deg;
+    --n: 1;
+  }
+}
+
+.lion[data-mood="dance"] {
+  & .lion-hop {
+    --sway: 9px;
+    --hop: 13px;
+    --n: 1;
+  }
+  & .lion-head {
+    --a: 11deg;
+    --n: 1;
+  }
+  & .lion-tail {
+    --a: 24deg;
+    --n: 0.5;
+  }
+  & .lion-tassel {
+    --a: 38deg;
+    --n: 1;
+  }
+  & .lion-arm-l {
+    --r: 118deg;
+    --a: 38deg;
+    --n: 1;
+  }
+  & .lion-arm-r {
+    --r: -118deg;
+    --a: 38deg;
+    --n: 1;
+  }
+  & .lion-leg-l {
+    --r: 6deg;
+    --a: 15deg;
+    --n: 1;
+  }
+  & .lion-leg-r {
+    --r: -6deg;
+    --a: 15deg;
+    --n: 1;
+  }
+  & .lion-mane {
+    animation: lion-spin calc(14 * var(--beat)) linear infinite;
+  }
+  & .lion-notes {
+    visibility: visible;
+  }
+  & .lion-notes > * {
+    animation: lion-note calc(3 * var(--beat)) ease-out infinite;
+  }
+  & .lion-notes > :nth-child(2) {
+    animation-delay: calc(-1 * var(--beat));
+  }
+  & .lion-notes > :nth-child(3) {
+    animation-delay: calc(-2 * var(--beat));
+  }
+}
+
+/* As with the lesson belt, reduced motion gets a gentle version rather than
+   a frozen one: a slow sway at a third of the size, no hopping, no spin. */
+@media (prefers-reduced-motion: reduce) {
+  .lion {
+    --beat: 1.1s;
+    --amp: 0.3;
+  }
+  .lion .lion-hop {
+    --hop: 0px !important;
+    --sway: 3px !important;
+  }
+  .lion
+    :is(.lion-head, .lion-tail, .lion-tassel, .lion-arm-l, .lion-arm-r, .lion-leg-l, .lion-leg-r),
+  .lion .lion-hop {
+    animation-duration: calc(max(var(--n, 4), 1) * var(--beat)) !important;
+    animation-iteration-count: infinite !important;
+  }
+  .lion[data-talking] .lion-mouth {
+    animation-duration: var(--beat) !important;
+    animation-iteration-count: infinite !important;
+  }
+  .lion[data-mood="dance"] :is(.lion-mane, .lion-notes > *) {
+    animation: none !important;
+  }
+}

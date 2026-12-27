@@ -10,6 +10,7 @@ import uuid
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -95,7 +96,11 @@ def register_exception_handlers(app: FastAPI) -> None:
         request_id = getattr(request.state, "request_id", None)
         return JSONResponse(
             status_code=422,
-            content=_envelope("VALIDATION_ERROR", "Invalid request", exc.errors(), request_id),
+            # A custom validator's error carries the ValueError itself, which
+            # plain JSON cannot hold.
+            content=_envelope(
+                "VALIDATION_ERROR", "Invalid request", jsonable_encoder(exc.errors()), request_id
+            ),
         )
 
     @app.exception_handler(StarletteHTTPException)

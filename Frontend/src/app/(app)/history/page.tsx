@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchField } from "@/components/ui/search-field";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/state";
+import { RecommendedLessons } from "@/components/coach/recommended-lessons";
 import { LevelPips } from "@/components/feature/lesson-card";
 import { useHistory } from "@/hooks/use-history";
 import { cn, formatDate } from "@/lib/utils";
@@ -110,6 +111,8 @@ export default function HistoryPage() {
           tone="bg-secondary text-secondary-foreground"
         />
       </section>
+
+      <RecommendedLessons />
 
       <section aria-labelledby="history-list-title" className="space-y-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

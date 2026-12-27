@@ -4,6 +4,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from content.models.category import Category
 from content.models.lesson import Lesson, LessonStatus
 
 
@@ -46,6 +47,28 @@ class LessonRepository:
         )
         result = await self._session.execute(query)
         return list(result.scalars().all())
+
+    async def catalog(self) -> list[dict[str, Any]]:
+        """Published lessons with their category, in study order: topics by
+        sort_order, then oldest first. A course's lessons share a created_at
+        and are numbered in the title ("... Bài 01 ..."), so title is next."""
+        query = (
+            select(
+                Lesson.id,
+                Lesson.title,
+                Lesson.level,
+                Lesson.access,
+                Lesson.category_id,
+                Category.name.label("category_name"),
+                Category.parent_id.label("parent_category_id"),
+            )
+            .join(Category, Category.id == Lesson.category_id)
+            .where(Lesson.status == LessonStatus.PUBLISHED)
+            .order_by(
+                Category.sort_order, Category.name, Lesson.created_at, Lesson.title, Lesson.id
+            )
+        )
+        return [dict(row) for row in (await self._session.execute(query)).mappings()]
 
     async def create(self, **kwargs: Any) -> Lesson:
         lesson = Lesson(**kwargs)

@@ -11,6 +11,7 @@ import { getSession, type SessionUser } from "@/lib/session";
 // knows the services' addresses or the internal secret.
 const GATEWAY_BASE =
   (process.env.GATEWAY_URL ?? "http://localhost:8000").replace(/\/$/, "") + "/api/v1";
+const STREAM_TIMEOUT_MS = 120_000;
 const BACKEND_TIMEOUT_MS = Number(process.env.BACKEND_TIMEOUT_MS ?? "8000");
 
 export class BackendError extends Error {
@@ -30,6 +31,8 @@ interface CallOptions {
   /** Caller already has the raw bearer token (e.g. straight after login,
    * before a session cookie exists yet) — used instead of `user` when set. */
   accessToken?: string;
+  /** Replaces the default timeout; also ends the call when it aborts. */
+  signal?: AbortSignal;
 }
 
 /** The browser's address, so the gateway rate-limits per visitor rather
@@ -52,6 +55,12 @@ async function forwardedFor(): Promise<string | null> {
 /** Server-only fetch wrapper for calling the backend through the gateway.
  * Never call this from a Client Component. */
 async function call<T>(service: string, path: string, opts: CallOptions = {}): Promise<T> {
+  const res = await send(service, path, opts);
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+async function send(service: string, path: string, opts: CallOptions): Promise<Response> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
@@ -86,7 +95,7 @@ async function call<T>(service: string, path: string, opts: CallOptions = {}): P
       headers,
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       cache: "no-store",
-      signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
+      signal: opts.signal ?? AbortSignal.timeout(BACKEND_TIMEOUT_MS),
     });
   } catch (err) {
     breaker.onFailure();
@@ -121,8 +130,24 @@ async function call<T>(service: string, path: string, opts: CallOptions = {}): P
     );
   }
 
-  if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  return res;
+}
+
+/** An answer that is passed on while it is still being written (the study
+ * coach). It has its own breaker, so trouble at the AI provider cannot cut
+ * off quizzes and history, which the same service answers. */
+export function streamFromBackend(
+  path: string,
+  body: unknown,
+  user: SessionUser,
+  browserSignal: AbortSignal,
+): Promise<Response> {
+  return send("assistant", path, {
+    method: "POST",
+    body,
+    user,
+    signal: AbortSignal.any([browserSignal, AbortSignal.timeout(STREAM_TIMEOUT_MS)]),
+  });
 }
 
 // One wrapper per service keeps call sites readable ("which context owns

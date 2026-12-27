@@ -459,3 +459,41 @@ async def test_denylist_outage_lets_requests_through(upstream, locked_users):
         app, "GET", "/api/v1/users/me", headers={"Authorization": f"Bearer {token()}"}
     )
     assert resp.status_code == 200
+
+
+class ChunkStream(httpx.AsyncByteStream):
+    def __init__(self, chunks, error=None):
+        self.chunks, self.error, self.closed = chunks, error, False
+
+    async def __aiter__(self):
+        for chunk in self.chunks:
+            yield chunk
+        if self.error:
+            raise self.error
+
+    async def aclose(self):
+        self.closed = True
+
+
+@pytest.mark.parametrize("error", [None, httpx.ReadError("cut")])
+async def test_event_stream_is_relayed_and_closed(error):
+    stream = ChunkStream([b"data: 1\n\n", b"data: 2\n\n"], error)
+    upstream = Recorder(
+        lambda req: httpx.Response(
+            200, headers={"content-type": "text/event-stream; charset=utf-8"}, stream=stream
+        )
+    )
+    app = create_app(make_settings(), transport=httpx.MockTransport(upstream))
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://gw"
+        ) as client:
+            res = await client.post(
+                "/api/v1/me/assistant/chat",
+                json={},
+                headers={"Authorization": f"Bearer {token(tier='vip')}"},
+            )
+    assert res.content == b"data: 1\n\ndata: 2\n\n"
+    assert stream.closed
+    # The AI may think longer than the default upstream timeout.
+    assert upstream.requests[0].extensions["timeout"]["read"] == 60.0

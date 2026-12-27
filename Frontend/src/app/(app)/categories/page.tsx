@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchField } from "@/components/ui/search-field";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/state";
+import { RecommendedLessons } from "@/components/coach/recommended-lessons";
 import { CategoryFilter } from "@/components/feature/category-filter";
 import { LevelFilter } from "@/components/feature/level-filter";
 import { LessonCard } from "@/components/feature/lesson-card";
@@ -57,6 +58,8 @@ export default function CategoriesPage() {
         title="Khám phá bài học"
         description="Chọn chủ đề và cấp độ phù hợp để luyện ngữ pháp, từ vựng và làm trắc nghiệm."
       />
+
+      {!hasFilters && <RecommendedLessons />}
 
       {/* Search + filters */}
       <section aria-label="Bộ lọc bài học" className="space-y-6">
