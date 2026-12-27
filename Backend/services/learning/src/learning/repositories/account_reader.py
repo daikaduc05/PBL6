@@ -1,4 +1,4 @@
-"""Reads a learner's display name from Account Service over HTTP."""
+"""Reads display names from Account Service over HTTP."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ import uuid
 import httpx
 
 logger = logging.getLogger(__name__)
+
+_NAMES_PER_CALL = 1000  # Account accepts at most this many
 
 
 class AccountReader:
@@ -40,3 +42,24 @@ class AccountReader:
         except (httpx.HTTPError, KeyError, ValueError):
             logger.warning("study coach: could not read the learner's name")
             return None
+
+    async def display_names(self, user_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+        """Names by user id. Empty when they cannot be read: comments are
+        still worth showing without them."""
+        if not user_ids:
+            return {}
+        url = f"{self._base_url}/internal/account/display-names"
+        headers = {"X-Internal-Secret": self._secret}
+        ids = [str(i) for i in user_ids]
+        names: dict[uuid.UUID, str] = {}
+        try:
+            async with httpx.AsyncClient(timeout=self._timeout) as own:
+                client = self._client or own
+                for start in range(0, len(ids), _NAMES_PER_CALL):
+                    body = {"ids": ids[start : start + _NAMES_PER_CALL]}
+                    resp = await client.post(url, json=body, headers=headers, timeout=self._timeout)
+                    resp.raise_for_status()
+                    names |= {uuid.UUID(k): str(v) for k, v in resp.json().items()}
+        except (httpx.HTTPError, AttributeError, ValueError):
+            logger.warning("comments: could not read the authors' names")
+        return names

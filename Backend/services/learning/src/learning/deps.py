@@ -83,8 +83,10 @@ async def get_comment_repo(db: AsyncSession = Depends(get_db)) -> CommentReposit
 
 async def get_comment_service(
     comment_repo: CommentRepository = Depends(get_comment_repo),
+    account: AccountReader = Depends(get_account_reader),
+    content: ContentReader = Depends(get_content_reader),
 ) -> CommentService:
-    return CommentService(comment_repo)
+    return CommentService(comment_repo, account, content)
 
 
 async def get_favorite_repo(db: AsyncSession = Depends(get_db)) -> FavoriteRepository:

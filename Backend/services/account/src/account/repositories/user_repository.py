@@ -91,6 +91,13 @@ class UserRepository:
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
 
+    async def display_names(self, user_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
+        """Names of the non-deleted users among `user_ids`."""
+        stmt = select(User.id, User.full_name).where(
+            User.id.in_(user_ids), User.deleted_at.is_(None)
+        )
+        return {row.id: row.full_name for row in await self._session.execute(stmt)}
+
     async def list_active_users(self) -> list[User]:
         """Returns all active, non-deleted users for internal cross-service queries."""
         stmt = select(User).where(User.status == "ACTIVE", User.deleted_at.is_(None))

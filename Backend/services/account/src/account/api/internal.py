@@ -12,7 +12,7 @@ import uuid
 from fastapi import APIRouter, Depends
 from pbl6_common.deps import verify_internal_secret
 from pbl6_common.errors import NotFoundError
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from account.deps import get_db
@@ -57,3 +57,17 @@ async def get_internal_user(
     if user is None or user.deleted_at is not None:
         raise NotFoundError("User does not exist")
     return InternalUserItem.model_validate(user)
+
+
+class DisplayNamesRequest(BaseModel):
+    ids: list[uuid.UUID] = Field(max_length=1000)
+
+
+@router.post("/display-names", response_model=dict[uuid.UUID, str])
+async def get_display_names(
+    body: DisplayNamesRequest,
+    session: AsyncSession = Depends(get_db),
+) -> dict[uuid.UUID, str]:
+    """Names only (no email), e.g. for the authors of a lesson's comments.
+    Unknown and deleted users are left out."""
+    return await UserRepository(session).display_names(body.ids)

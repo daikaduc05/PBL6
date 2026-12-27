@@ -15,6 +15,7 @@ class CommentResponse(BaseModel):
     id: UUID
     lesson_id: UUID
     user_id: UUID
+    author_name: str | None = None
     parent_id: UUID | None = None
     content: str
     created_at: datetime
