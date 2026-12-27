@@ -15,6 +15,7 @@ const PROTECTED_PREFIXES = [
   "/favorites",
   "/history",
   "/courses",
+  "/categories",
   "/admin",
 ];
 
@@ -55,6 +56,7 @@ export const config = {
     "/favorites/:path*",
     "/history/:path*",
     "/courses/:path*",
+    "/categories/:path*",
     "/admin/:path*",
   ],
 };
