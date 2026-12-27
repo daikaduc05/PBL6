@@ -68,7 +68,7 @@ async def test_renders_the_study_reminder_with_name_and_link():
     assert message.to == "hoc.vien@example.com"
     assert message.subject == "Đã đến giờ học hôm nay"
     assert "Minh" in message.html
-    assert f"{APP_URL}/lessons" in message.html
+    assert f"{APP_URL}/categories" in message.html
 
 
 async def test_vip_email_avoids_promising_immediate_access():
@@ -90,6 +90,7 @@ async def test_vip_email_avoids_promising_immediate_access():
     html = sender.sent[0].html
     assert "199,000" in html
     assert "ít phút" in html  # "will be activated shortly", not "you are VIP now"
+    assert f"{APP_URL}/categories" in html
 
 
 async def test_escapes_html_in_user_supplied_names():
