@@ -39,10 +39,12 @@
       "expo-audio",
       "expo-asset",
       "expo-sharing",
+      "./plugins/with-local-expo-modules",
       [
         "expo-notifications",
         {
-          "color": "#F97316",
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#6247E0",
           "defaultChannel": "default"
         }
       ],

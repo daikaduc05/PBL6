@@ -65,31 +65,35 @@ export function PushWatcher() {
 
 /**
  * Without remote push, show a banner for each notification that turns up in
- * the list while the app is open. Same query as the bell badge, so no extra
- * requests.
+ * the list while the app is open. The newest few are fetched once a minute;
+ * whatever is newer than what was already on screen gets a banner, so two
+ * arriving in the same minute (locked, then unlocked) both show.
  */
 function LocalBanners() {
-  const newest = useQuery({
-    queryKey: ["notifications", "unread"],
-    queryFn: () => api.get<NotificationPage>("/api/notifications?page=1&size=1&unread_only=false"),
-    select: (d) => d.items[0],
+  const latest = useQuery({
+    queryKey: ["notifications", "latest"],
+    queryFn: () => api.get<NotificationPage>("/api/notifications?page=1&size=10&unread_only=false"),
+    select: (d) => d.items,
     refetchInterval: 60 * 1000,
   });
-  // The newest one at start-up is old news; only later arrivals get a banner.
-  const seen = React.useRef<string | null | undefined>(undefined);
-  const item = newest.data;
+  // Everything there at start-up is old news; only later arrivals get a banner.
+  const seen = React.useRef<Set<string> | null>(null);
+  const items = latest.data;
 
   React.useEffect(() => {
-    if (!newest.isSuccess) return;
-    const id = item?.id ?? null;
-    if (seen.current === undefined) {
-      seen.current = id;
+    if (!items) return;
+    if (seen.current === null) {
+      seen.current = new Set(items.map((i) => i.id));
       return;
     }
-    if (!item || id === seen.current) return;
-    seen.current = id;
-    if (!item.is_read) void showNow(item.title, item.content, { type: item.type, id: item.id });
-  }, [newest.isSuccess, item]);
+    const known = seen.current;
+    const fresh = items.filter((i) => !known.has(i.id));
+    fresh.forEach((i) => known.add(i.id));
+    // Oldest first, so the newest ends up on top of the shade.
+    for (const i of [...fresh].reverse()) {
+      if (!i.is_read) void showNow(i.title, i.content, { type: i.type, id: i.id });
+    }
+  }, [items]);
 
   return null;
 }
