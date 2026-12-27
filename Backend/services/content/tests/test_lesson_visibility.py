@@ -125,3 +125,21 @@ async def test_lesson_text_for_other_services_needs_a_published_lesson(lessons, 
         assert response.json() == {"title": "published lesson", "body": "body"}
     else:
         assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("headers", "readable"),
+    [(None, False), (STUDENT, False), (EDITOR, True), (ADMIN, True)],
+    ids=["guest", "student", "editor", "admin"],
+)
+async def test_vip_body_is_real_for_staff(lessons, headers, readable):
+    """The editor form saves back the text it was given, so a masked body
+    would overwrite the lesson."""
+    by_status, _ = lessons
+    lesson = by_status[LessonStatus.PUBLISHED]
+    lesson.access = LessonAccess.VIP
+    detail = (await _get(f"/api/v1/lessons/{lesson.id}", headers)).json()
+    listed = (await _get("/api/v1/lessons", headers)).json()["items"]
+    bodies = [detail["body"], *(x["body"] for x in listed if x["id"] == str(lesson.id))]
+    assert [b == "body" for b in bodies] == [readable, readable]

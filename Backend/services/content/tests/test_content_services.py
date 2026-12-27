@@ -11,7 +11,7 @@ from content.models.category import Category
 from content.models.lesson import Lesson, LessonAccess, LessonLevel, LessonStatus
 from content.models.outbox import OutboxEntry
 from content.schemas.category import CategoryCreate
-from content.schemas.lesson import LessonCreate
+from content.schemas.lesson import LessonCreate, LessonUpdate
 from content.services.category_service import CategoryService
 from content.services.lesson_service import LessonService
 from pbl6_common.errors import AppError, ConflictError
@@ -182,3 +182,22 @@ async def test_approve_lesson_writes_lesson_published_to_outbox():
     assert outbox_repo.entries[0].event_type == "lesson.published"
     assert outbox_repo.entries[0].payload["lesson_id"] == str(lesson.id)
     assert outbox_repo.entries[0].payload["title"] == "IELTS Reading Tips"
+
+
+@pytest.mark.asyncio
+async def test_rejected_lesson_can_be_reworked_and_resubmitted():
+    cat_repo = FakeCategoryRepository()
+    cat = await cat_repo.create("IELTS", "ielts", None, 1)
+    svc = LessonService(FakeLessonRepository(), cat_repo)  # type: ignore[arg-type]
+    lesson = await svc.create_lesson(
+        LessonCreate(title="Bài", body="cũ", category_id=cast(uuid.UUID, cat.id))
+    )
+    lesson_id = cast(uuid.UUID, lesson.id)
+    await svc.submit_lesson(lesson_id)
+    with pytest.raises(AppError):
+        await svc.update_lesson(lesson_id, LessonUpdate(body="mới"))
+    await svc.reject_lesson(lesson_id)
+
+    updated = await svc.update_lesson(lesson_id, LessonUpdate(body="mới"))
+    assert (updated.body, updated.status) == ("mới", LessonStatus.DRAFT)
+    assert (await svc.submit_lesson(lesson_id)).status == LessonStatus.PENDING

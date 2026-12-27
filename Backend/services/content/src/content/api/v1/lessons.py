@@ -27,6 +27,11 @@ def _is_staff(user: UserContext | None) -> bool:
     return user is not None and bool(set(user.roles) & _STAFF_ROLES)
 
 
+def _can_read_vip(user: UserContext | None) -> bool:
+    # Staff need the real text: the editor form saves back what it was given.
+    return _is_staff(user) or (user is not None and user.tier == "vip")
+
+
 class LessonListResponse(BaseModel):
     items: list[LessonResponse]
     total: int
@@ -57,7 +62,7 @@ async def list_lessons(
     response_items = []
     for lesson in lessons:
         resp = LessonResponse.model_validate(lesson)
-        if resp.access == LessonAccess.VIP and (not user or user.tier != "vip"):
+        if resp.access == LessonAccess.VIP and not _can_read_vip(user):
             resp.body = (
                 "Nội dung này dành riêng cho tài khoản VIP. "
                 "Vui lòng nâng cấp để xem toàn bộ bài học."
@@ -86,7 +91,7 @@ async def get_lesson(
         raise NotFoundError("Không tìm thấy bài học.")
 
     resp = LessonResponse.model_validate(lesson)
-    if resp.access == LessonAccess.VIP and (not user or user.tier != "vip"):
+    if resp.access == LessonAccess.VIP and not _can_read_vip(user):
         resp.body = (
             "Nội dung này dành riêng cho tài khoản VIP. Vui lòng nâng cấp để xem toàn bộ bài học."
         )
