@@ -36,7 +36,9 @@ function projectId(): string | undefined {
 
 /** Expo Go on Android dropped remote push in SDK 53. */
 function remotePushAvailable(): boolean {
-  if (!Device.isDevice) return false;
+  // The iOS simulator cannot receive push; an Android emulator with Google
+  // Play services can.
+  if (Platform.OS === "ios" && !Device.isDevice) return false;
   if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient && Platform.OS === "android") return false;
   return Boolean(projectId());
 }
