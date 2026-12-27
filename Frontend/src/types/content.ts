@@ -61,3 +61,15 @@ export interface HistoryItem {
   lesson_title?: string;
   level?: LessonLevel;
 }
+
+export interface LessonComment {
+  id: string;
+  lesson_id: string;
+  user_id: string;
+  /** Null when the account is gone or its name could not be read. */
+  author_name: string | null;
+  parent_id: string | null;
+  content: string;
+  created_at: string;
+  replies: LessonComment[];
+}

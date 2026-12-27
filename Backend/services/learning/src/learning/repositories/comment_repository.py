@@ -3,7 +3,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from learning.models.comment import Comment
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -30,5 +30,8 @@ class CommentRepository:
         return comment
 
     async def delete(self, comment: Comment) -> None:
-        await self.db.delete(comment)
+        # A plain DELETE, so the database's ON DELETE CASCADE takes the replies
+        # along. session.delete() would first detach them (parent_id = NULL)
+        # and turn them into top-level comments.
+        await self.db.execute(delete(Comment).where(Comment.id == comment.id))
         await self.db.commit()

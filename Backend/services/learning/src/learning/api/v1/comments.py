@@ -32,7 +32,7 @@ async def create_comment(
     service: CommentService = Depends(get_comment_service),
 ) -> CommentResponse:
     """Post a comment or reply to a comment on a lesson (T48)."""
-    return await service.add_comment(lesson_id, UUID(user.user_id), body)
+    return await service.add_comment(lesson_id, user, body)
 
 
 @router.delete("/comments/{comment_id}", status_code=status.HTTP_204_NO_CONTENT)

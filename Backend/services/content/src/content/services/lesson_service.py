@@ -60,8 +60,8 @@ class LessonService:
         if not lesson:
             raise NotFoundError("Không tìm thấy bài học.")
 
-        if lesson.status != LessonStatus.DRAFT:
-            raise AppError("Chỉ có thể sửa bài học khi đang ở trạng thái DRAFT.")
+        if lesson.status not in (LessonStatus.DRAFT, LessonStatus.REJECTED):
+            raise AppError("Chỉ có thể sửa bài học đang là bản nháp hoặc bị từ chối.")
 
         if data.category_id and data.category_id != lesson.category_id:
             category = await self._category_repo.get_by_id(data.category_id)
@@ -69,6 +69,8 @@ class LessonService:
                 raise AppError("Danh mục không tồn tại.")
 
         update_data = data.model_dump(exclude_unset=True)
+        # A reworked rejected lesson is a draft again, so it can be resubmitted.
+        update_data["status"] = LessonStatus.DRAFT
         return await self._lesson_repo.update(lesson, update_data)
 
     async def delete_lesson(self, lesson_id: uuid.UUID) -> None:

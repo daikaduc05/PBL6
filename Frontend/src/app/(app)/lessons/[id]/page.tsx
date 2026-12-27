@@ -11,6 +11,7 @@ import { VipBadge } from "@/components/ui/badge";
 import { ErrorState, Skeleton } from "@/components/ui/state";
 import { AudioPlayer } from "@/components/feature/audio-player";
 import { FavoriteButton } from "@/components/feature/favorite-button";
+import { LessonComments } from "@/components/feature/lesson-comments";
 import { LessonBody } from "@/components/feature/lesson-body";
 import { LevelPips } from "@/components/feature/lesson-card";
 import { VipGate } from "@/components/feature/vip-gate";
@@ -58,7 +59,9 @@ export default function LessonDetailPage() {
 
   const info = levelInfo(lesson.level);
   const isLessonVip = lesson.access === "vip";
-  const isUserVip = Boolean(profile?.is_vip);
+  // Staff read VIP lessons too: they write them and moderate the comments.
+  const canReadVip =
+    Boolean(profile?.is_vip) || profile?.role === "ADMIN" || profile?.role === "EDITOR";
   const audioMedia = mediaList.find((m) => m.kind === "audio");
   const imageMedia = mediaList.filter((m) => m.kind === "image");
 
@@ -102,8 +105,8 @@ export default function LessonDetailPage() {
         </div>
       </header>
 
-      {isLessonVip && !isUserVip ? (
-        <VipGate isVip={isUserVip}>
+      {isLessonVip && !canReadVip ? (
+        <VipGate isVip={false}>
           <div />
         </VipGate>
       ) : (
@@ -188,6 +191,8 @@ export default function LessonDetailPage() {
               </Button>
             </div>
           </section>
+
+          <LessonComments lessonId={lesson.id} viewer={profile} />
         </>
       )}
     </article>
