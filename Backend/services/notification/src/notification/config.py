@@ -36,6 +36,13 @@ class NotificationSettings(BaseServiceSettings):
     smtp_password: str = ""
     smtp_use_tls: bool = False
 
+    # --- Phone push (mobile app, via Expo's push service) ---
+    push_enabled: bool = True
+    expo_push_url: str = "https://exp.host/--/api/v2/push/send"
+    # Only needed once "enhanced push security" is switched on for the Expo
+    # project; empty sends unauthenticated, which Expo accepts by default.
+    expo_access_token: str = ""
+
     # Base URL the email buttons link back to.
     app_url: str = "http://localhost:3000"
 

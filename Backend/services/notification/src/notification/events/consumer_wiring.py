@@ -17,7 +17,9 @@ from notification.events.handler import EventHandlerService
 from notification.repositories.external_reader import ExternalReader
 from notification.repositories.message_repository import MessageRepository
 from notification.repositories.processed_event_repository import ProcessedEventRepository
+from notification.repositories.setting_repository import SettingRepository
 from notification.services.email_service import EmailService
+from notification.services.push_service import PushService, RecordingWriter
 
 logger = logging.getLogger(__name__)
 
@@ -34,19 +36,27 @@ ROUTING_KEYS = [
 def make_event_handler(
     session_factory: async_sessionmaker[AsyncSession],
     email_service: EmailService,
+    push_service: PushService | None = None,
     *,
     display_timezone: str = "Asia/Ho_Chi_Minh",
 ):
     async def handle(envelope: EventEnvelope) -> None:
         async with session_factory() as session:
+            written = RecordingWriter(MessageRepository(session))
             service = EventHandlerService(
-                messages=MessageRepository(session),
+                messages=written,
                 ledger=ProcessedEventRepository(session),
                 users=ExternalReader(session),
                 display_timezone=display_timezone,
             )
             email_plan = await service.apply(envelope)
             await session.commit()
+
+            # After commit for the same reason as the email below. Never
+            # raises; the commit only saves tokens Expo said are dead.
+            if push_service is not None and written.notices:
+                await push_service.deliver(SettingRepository(session), written.notices)
+                await session.commit()
 
         # After commit, deliberately: a crash right here loses an email (the
         # user still has the in-app row — recoverable), while sending before

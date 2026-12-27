@@ -40,17 +40,37 @@
       "expo-asset",
       "expo-sharing",
       [
+        "expo-notifications",
+        {
+          "color": "#F97316",
+          "defaultChannel": "default"
+        }
+      ],
+      [
         "expo-media-library",
         {
           "photosPermission": false,
           "savePhotosPermission": "Cho phép English Self-Study lưu mã QR thanh toán vào thư viện ảnh.",
-          "granularPermissions": ["photo"]
+          "granularPermissions": [
+            "photo"
+          ]
         }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "bafb6986-272f-4f53-9b92-044e9f60e6a7"
+      }
+    },
+    "owner": "danghuulong"
   }
 }

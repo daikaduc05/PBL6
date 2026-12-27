@@ -6,6 +6,8 @@
     DELETE /api/v1/notifications/{id}            8.4  delete
     GET    /api/v1/notifications/settings        8.5  read preferences
     PUT    /api/v1/notifications/settings        8.5  turn reminders on/off
+    PUT    /api/v1/notifications/device-token    8.2  phone push: register this phone
+    DELETE /api/v1/notifications/device-token    8.2  phone push: signed out
 
 "authenticated" means the gateway verified the JWT and forwarded X-User-Id
 (backend.md §7). There is no gateway yet (T08/T09), so set the header by hand
@@ -23,6 +25,7 @@ from notification.models.message import MessageType
 from notification.models.setting import DEFAULT_REMINDER_HOUR, DEFAULT_REMINDER_MINUTE
 from notification.schemas.notification import (
     BulkUpdateResponse,
+    DeviceTokenRequest,
     MessagePage,
     MessageResponse,
     SettingsResponse,
@@ -67,6 +70,31 @@ async def update_settings(
         reminder_hour=body.reminder_hour,
         reminder_minute=body.reminder_minute,
     )
+
+
+@router.put(
+    "/device-token",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="8.2 — Push this user's notifications to this phone",
+)
+async def register_device(
+    body: DeviceTokenRequest,
+    user: UserContext = Depends(get_current_user),
+    svc: NotificationService = Depends(get_notification_service),
+):
+    await svc.register_device(user_id=uuid.UUID(user.user_id), token=body.token)
+
+
+@router.delete(
+    "/device-token",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="8.2 — Stop pushing to the phone (signed out)",
+)
+async def unregister_device(
+    user: UserContext = Depends(get_current_user),
+    svc: NotificationService = Depends(get_notification_service),
+):
+    await svc.unregister_device(uuid.UUID(user.user_id))
 
 
 @router.patch("/read-all", response_model=BulkUpdateResponse, summary="8.3 — Mark all read")

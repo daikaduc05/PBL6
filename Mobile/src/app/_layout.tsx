@@ -7,6 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import * as React from "react";
 import { AppState, Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { PushWatcher } from "@/components/push-watcher";
 import { Loading } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { AuthProvider, useAuth } from "@/lib/auth";
@@ -69,7 +70,12 @@ function AuthGate() {
 
   return (
     <>
-      {status === "signedIn" ? <PaymentWatcher /> : null}
+      {status === "signedIn" ? (
+        <>
+          <PaymentWatcher />
+          <PushWatcher />
+        </>
+      ) : null}
       <Stack
         screenOptions={{
           ...shellHeader,

@@ -11,7 +11,7 @@ from pbl6_common.logging import RequestIdMiddleware, configure_logging
 
 from notification.api.v1.notifications import router as notifications_router
 from notification.config import get_settings
-from notification.deps import email_service, engine, session_factory
+from notification.deps import email_service, engine, push_service, session_factory
 from notification.events.consumer_wiring import QUEUE_NAME, ROUTING_KEYS, make_event_handler
 from notification.scheduler import create_scheduler
 
@@ -27,6 +27,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         scheduler = create_scheduler(
             session_factory=session_factory,
             email_service=email_service,
+            push_service=push_service,
             settings=settings,
         )
         scheduler.start()
@@ -43,7 +44,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             connection, queue_name=QUEUE_NAME, routing_keys=ROUTING_KEYS
         )
         handler = make_event_handler(
-            session_factory, email_service, display_timezone=settings.reminder_timezone
+            session_factory,
+            email_service,
+            push_service,
+            display_timezone=settings.reminder_timezone,
         )
         consumer_task = asyncio.create_task(consume_forever(channel, queue, handler))
     except Exception:

@@ -54,6 +54,12 @@ class SettingsResponse(BaseModel):
     device_token: str | None = None
 
 
+class DeviceTokenRequest(BaseModel):
+    """The Expo push token of the phone the learner is signed in on."""
+
+    token: str = Field(min_length=1, max_length=200, examples=["ExponentPushToken[xxxxxxxx]"])
+
+
 class UpdateSettingsRequest(BaseModel):
     """Function 8.5 — reminder preferences.
 

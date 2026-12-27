@@ -1,5 +1,6 @@
 from notification.schemas.notification import (
     BulkUpdateResponse,
+    DeviceTokenRequest,
     MessagePage,
     MessageResponse,
     SettingsResponse,
@@ -8,6 +9,7 @@ from notification.schemas.notification import (
 
 __all__ = [
     "BulkUpdateResponse",
+    "DeviceTokenRequest",
     "MessagePage",
     "MessageResponse",
     "SettingsResponse",
