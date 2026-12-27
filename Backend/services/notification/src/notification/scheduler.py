@@ -20,6 +20,7 @@ from notification.repositories.external_reader import ExternalReader
 from notification.repositories.message_repository import MessageRepository
 from notification.repositories.setting_repository import SettingRepository
 from notification.services.email_service import EmailService
+from notification.services.push_service import PushService, RecordingWriter
 from notification.services.reminder_service import ReminderService
 
 logger = logging.getLogger(__name__)
@@ -32,6 +33,7 @@ async def run_reminder_pass(
     session_factory: async_sessionmaker[AsyncSession],
     email_service: EmailService,
     settings: NotificationSettings,
+    push_service: PushService | None = None,
     now_local: datetime | None = None,
 ) -> None:
     """One pass. Never raises — a failure must not kill the scheduler."""
@@ -40,8 +42,9 @@ async def run_reminder_pass(
 
     try:
         async with session_factory() as session:
+            written = RecordingWriter(MessageRepository(session))
             service = ReminderService(
-                messages=MessageRepository(session),
+                messages=written,
                 settings=SettingRepository(session),
                 external=ExternalReader(session),
                 email=email_service,
@@ -52,6 +55,9 @@ async def run_reminder_pass(
                 email_batch_pause_seconds=settings.email_batch_pause_seconds,
             )
             await service.run(now=now)
+            if push_service is not None and written.notices:
+                await push_service.deliver(SettingRepository(session), written.notices)
+                await session.commit()
     except Exception:
         # APScheduler swallows exceptions quietly; logging here is the only way
         # anyone finds out the job has been failing.
@@ -63,6 +69,7 @@ def create_scheduler(
     session_factory: async_sessionmaker[AsyncSession],
     email_service: EmailService,
     settings: NotificationSettings,
+    push_service: PushService | None = None,
 ) -> AsyncIOScheduler:
     # APScheduler logs two INFO lines per run, which is noise once a minute.
     logging.getLogger("apscheduler.executors").setLevel(logging.WARNING)
@@ -75,6 +82,7 @@ def create_scheduler(
             "session_factory": session_factory,
             "email_service": email_service,
             "settings": settings,
+            "push_service": push_service,
         },
         # A pass that overruns must not be joined by the next one — two
         # concurrent passes would both see "not reminded yet" and double-send.

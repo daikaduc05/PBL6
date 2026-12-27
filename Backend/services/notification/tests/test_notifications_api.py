@@ -372,3 +372,74 @@ async def test_device_token_survives_a_settings_write(api_client, session):
 
     response = await api_client.get("/api/v1/notifications/settings", headers=headers())
     assert response.json()["device_token"] == "ExpoToken[abc]"
+
+
+# --------------------------------------------------------------------------
+# 8.2 — phone push: device token
+# --------------------------------------------------------------------------
+
+TOKEN = "ExponentPushToken[abc123]"
+
+
+async def stored_token(session, user_id: uuid.UUID) -> str | None:
+    row = await session.execute(
+        text("SELECT device_token FROM notification.settings WHERE user_id = :u"),
+        {"u": user_id},
+    )
+    return row.scalar_one_or_none()
+
+
+async def test_registering_a_phone_stores_its_token(api_client, session):
+    response = await api_client.put(
+        "/api/v1/notifications/device-token", json={"token": TOKEN}, headers=headers()
+    )
+
+    assert response.status_code == 204
+    assert await stored_token(session, OWNER) == TOKEN
+    # A first-time row keeps the default reminder preferences.
+    settings = (await api_client.get("/api/v1/notifications/settings", headers=headers())).json()
+    assert settings["enable_daily_reminder"] is True
+    assert (settings["reminder_hour"], settings["reminder_minute"]) == (20, 0)
+
+
+async def test_a_phone_follows_whoever_signed_in_last(api_client, session):
+    await api_client.put(
+        "/api/v1/notifications/device-token", json={"token": TOKEN}, headers=headers(STRANGER)
+    )
+    await api_client.put(
+        "/api/v1/notifications/device-token", json={"token": TOKEN}, headers=headers()
+    )
+
+    assert await stored_token(session, OWNER) == TOKEN
+    assert await stored_token(session, STRANGER) is None
+
+
+async def test_rejects_a_token_that_is_not_an_expo_token(api_client):
+    response = await api_client.put(
+        "/api/v1/notifications/device-token", json={"token": "not-a-token"}, headers=headers()
+    )
+
+    assert response.status_code in (400, 422)
+
+
+async def test_signing_out_clears_the_token(api_client, session):
+    await api_client.put(
+        "/api/v1/notifications/device-token", json={"token": TOKEN}, headers=headers()
+    )
+    response = await api_client.delete("/api/v1/notifications/device-token", headers=headers())
+
+    assert response.status_code == 204
+    assert await stored_token(session, OWNER) is None
+
+
+async def test_saving_settings_keeps_the_token(api_client, session):
+    await api_client.put(
+        "/api/v1/notifications/device-token", json={"token": TOKEN}, headers=headers()
+    )
+    await api_client.put(
+        "/api/v1/notifications/settings",
+        json={"enable_daily_reminder": False, "reminder_hour": 7, "reminder_minute": 30},
+        headers=headers(),
+    )
+
+    assert await stored_token(session, OWNER) == TOKEN

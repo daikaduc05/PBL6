@@ -10,6 +10,7 @@ import {
   setSessionExpiredHandler,
 } from "@/lib/api";
 import type { TokenPair } from "@/types/api";
+import { tearDownPush } from "@/lib/push";
 
 type Status = "loading" | "signedOut" | "signedIn";
 
@@ -76,6 +77,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             body: JSON.stringify({ refresh_token }),
           }).catch(() => undefined);
         }
+        // Before the tokens go: the server needs them to know whose phone to forget.
+        await tearDownPush();
         await clearTokens();
         queryClient.clear();
         setStatus("signedOut");

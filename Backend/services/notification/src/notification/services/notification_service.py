@@ -14,12 +14,13 @@ from __future__ import annotations
 
 import uuid
 
-from pbl6_common.errors import NotFoundError
+from pbl6_common.errors import NotFoundError, ValidationError
 
 from notification.models.message import Message, MessageType
 from notification.models.setting import NotificationSetting
 from notification.repositories.message_repository import MessageRepository
 from notification.repositories.setting_repository import SettingRepository
+from notification.services.push_service import is_expo_token
 
 # Returned when no preferences row exists. Reading must not create one.
 # (The reminder title lives in reminder_service, which owns that feature.)
@@ -117,3 +118,15 @@ class NotificationService:
             reminder_hour=reminder_hour,
             reminder_minute=reminder_minute,
         )
+
+    # --- phone push: the mobile app's device token --------------------------
+
+    async def register_device(self, *, user_id: uuid.UUID, token: str) -> None:
+        """Send this user's notifications to this phone from now on."""
+        if not is_expo_token(token):
+            raise ValidationError("token is not an Expo push token")
+        await self._settings.set_device_token(user_id=user_id, token=token)
+
+    async def unregister_device(self, user_id: uuid.UUID) -> None:
+        """Signed out on the phone. Idempotent."""
+        await self._settings.clear_device_token(user_id)

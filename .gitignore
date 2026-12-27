@@ -43,3 +43,6 @@ coverage/
 # parent directory is itself excluded, so the negation would be ignored.
 Document/*
 !Document/*.xlsx
+
+# Firebase service account keys (secret; upload to Expo, never commit)
+*firebase-adminsdk*.json

@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import time
 
-from sqlalchemy import select, tuple_
+from sqlalchemy import select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -74,3 +74,59 @@ class SettingRepository:
         """
         stmt = select(NotificationSetting.user_id)
         return set((await self._session.scalars(stmt)).all())
+
+    # --- push tokens (written by the mobile app only) -------------------------
+
+    async def set_device_token(self, *, user_id: uuid.UUID, token: str) -> None:
+        """Point this phone's push token at this user, and at nobody else.
+
+        A token belongs to one installation, not to one account: when a second
+        learner signs in on the same phone, the first must stop receiving that
+        phone's pushes, or they would read someone else's notifications.
+        A user without a row gets one with the default reminder preferences.
+        """
+        await self._session.execute(
+            update(NotificationSetting)
+            .where(
+                NotificationSetting.device_token == token,
+                NotificationSetting.user_id != user_id,
+            )
+            .values(device_token=None)
+        )
+        stmt = (
+            pg_insert(NotificationSetting)
+            .values(user_id=user_id, device_token=token)
+            .on_conflict_do_update(
+                index_elements=[NotificationSetting.user_id],
+                set_={"device_token": token},
+            )
+        )
+        await self._session.execute(stmt)
+
+    async def clear_device_token(self, user_id: uuid.UUID) -> None:
+        """Signed out on the phone: stop pushing to it."""
+        await self._session.execute(
+            update(NotificationSetting)
+            .where(NotificationSetting.user_id == user_id)
+            .values(device_token=None)
+        )
+
+    async def clear_tokens(self, tokens: set[str]) -> None:
+        """Forget tokens the push service says no longer reach a phone."""
+        if not tokens:
+            return
+        await self._session.execute(
+            update(NotificationSetting)
+            .where(NotificationSetting.device_token.in_(tokens))
+            .values(device_token=None)
+        )
+
+    async def tokens_for(self, user_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+        """Push token of each of these users that has one."""
+        if not user_ids:
+            return {}
+        stmt = select(NotificationSetting.user_id, NotificationSetting.device_token).where(
+            NotificationSetting.user_id.in_(user_ids),
+            NotificationSetting.device_token.is_not(None),
+        )
+        return {uid: tok for uid, tok in (await self._session.execute(stmt)).all() if tok}

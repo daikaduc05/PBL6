@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "999204965007",
+    "project_id": "pbl6-a3b40",
+    "storage_bucket": "pbl6-a3b40.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:999204965007:android:4c12891c67d9dc5b1afefa",
+        "android_client_info": {
+          "package_name": "vn.edu.dut.pbl6.english"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCNe4z1knLpGz_U4U3nbyc0TlzFBJ56QXA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
