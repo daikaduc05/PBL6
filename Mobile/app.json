@@ -39,6 +39,7 @@
       "expo-audio",
       "expo-asset",
       "expo-sharing",
+      "./plugins/with-local-expo-modules",
       [
         "expo-notifications",
         {
