@@ -48,7 +48,7 @@ async function ensureChannel(): Promise<void> {
     name: "Thông báo",
     importance: AndroidImportance.HIGH,
     vibrationPattern: [0, 200, 120, 200],
-    lightColor: "#F97316",
+    lightColor: "#6247E0",
   });
 }
 
