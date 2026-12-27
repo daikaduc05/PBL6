@@ -115,3 +115,13 @@ async def test_internal_lesson_access_returns_status_and_access(lessons):
 async def test_internal_lesson_access_404_for_unknown_lesson(lessons):
     resp = await _get(f"/internal/content/lessons/{uuid.uuid4()}")
     assert resp.status_code == 404
+
+
+@pytest.mark.parametrize("status", list(LessonStatus))
+async def test_lesson_text_for_other_services_needs_a_published_lesson(lessons, status):
+    by_status, _ = lessons
+    response = await _get(f"/internal/content/lessons/{by_status[status].id}/text")
+    if status == LessonStatus.PUBLISHED:
+        assert response.json() == {"title": "published lesson", "body": "body"}
+    else:
+        assert response.status_code == 404

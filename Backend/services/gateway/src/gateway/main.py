@@ -32,7 +32,7 @@ from gateway.middleware import (
     SecurityHeadersMiddleware,
 )
 from gateway.proxy import forward, upstream_headers
-from gateway.routing import API_PREFIX, requirement_for, resolve_service
+from gateway.routing import API_PREFIX, requirement_for, resolve_service, timeout_for
 from gateway.stats import collect_stats, make_fetch
 
 logger = logging.getLogger(__name__)
@@ -214,6 +214,7 @@ def create_app(
             service=service,
             base_url=urls[service],
             headers=headers,
+            timeout=timeout_for(relative),
         )
 
     return app

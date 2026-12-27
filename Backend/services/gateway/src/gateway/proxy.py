@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+
 import httpx
 import structlog
 from fastapi import Request
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from pbl6_common.errors import AppError
 
 from gateway.auth import GatewayUser
@@ -80,17 +82,31 @@ async def forward(
     service: str,
     base_url: str,
     headers: dict[str, str],
+    timeout: float | None = None,
 ) -> Response:
+    """`timeout` replaces the client's default for slow endpoints. A
+    text/event-stream response is passed on as it arrives, anything else
+    once it is complete."""
     url = f"{base_url}{request.url.path}"
     body = await request.body()
     try:
-        upstream = await client.request(
-            request.method,
-            url,
-            params=list(request.query_params.multi_items()),
-            content=body or None,
-            headers=headers,
+        upstream = await client.send(
+            client.build_request(
+                request.method,
+                url,
+                params=list(request.query_params.multi_items()),
+                content=body or None,
+                headers=headers,
+                timeout=timeout if timeout is not None else httpx.USE_CLIENT_DEFAULT,
+            ),
+            stream=True,
         )
+        is_event_stream = upstream.headers.get("content-type", "").startswith("text/event-stream")
+        if not is_event_stream:
+            try:
+                await upstream.aread()
+            finally:
+                await upstream.aclose()
     except httpx.TimeoutException as exc:
         logger.warning("upstream timeout", service=service, path=request.url.path)
         raise GatewayTimeoutError(
@@ -105,8 +121,28 @@ async def forward(
     response_headers = {
         k: v for k, v in upstream.headers.items() if k.lower() not in _RESPONSE_DROP
     }
+    if is_event_stream:
+        return StreamingResponse(
+            _relay(upstream, service),
+            status_code=upstream.status_code,
+            headers=response_headers,
+        )
     return Response(
         content=upstream.content,
         status_code=upstream.status_code,
         headers=response_headers,
     )
+
+
+async def _relay(upstream: httpx.Response, service: str) -> AsyncIterator[bytes]:
+    try:
+        async for chunk in upstream.aiter_bytes():
+            yield chunk
+    except httpx.HTTPError:
+        # Headers are long gone, so the status cannot change any more. The
+        # client sees a stream without its closing event.
+        logger.warning("upstream stream broke", service=service)
+    finally:
+        # Also runs when the client leaves, so the service stops working on
+        # an answer nobody will read.
+        await upstream.aclose()

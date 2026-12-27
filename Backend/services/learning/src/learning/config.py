@@ -9,6 +9,13 @@ class LearningSettings(BaseServiceSettings):
 
     content_service_url: str = "http://localhost:8002"
 
+    # Study coach (VIP chat). Off while no key is set; the rest of the service
+    # does not depend on it.
+    account_service_url: str = "http://localhost:8001"
+    openai_api_key: str = ""
+    openai_model: str = "gpt-6-luna"
+    assistant_daily_limit: int = 50
+
 
 @lru_cache
 def get_settings() -> LearningSettings:

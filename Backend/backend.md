@@ -264,6 +264,9 @@ GET    /api/v1/search?q=                  public
 GET    /api/v1/quizzes/{lesson_id}        authenticated  answers stripped
 POST   /api/v1/quizzes/{id}/submit        authenticated  returns score immediately
 GET    /api/v1/me/attempts                authenticated
+GET    /api/v1/me/recommendations         authenticated        (what to study next, rule based)
+GET    /api/v1/me/assistant               vip                  (messages left today)
+POST   /api/v1/me/assistant/chat          vip                  (study coach, text/event-stream)
 GET    /internal/learning/last-activity   internal only
 
 POST   /api/v1/payments/checkout          authenticated  -> VietQR code + transfer content (SePay)

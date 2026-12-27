@@ -1,4 +1,5 @@
 import * as React from "react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 // Lesson bodies are authored in Markdown by editors (headings, bullet lists
@@ -145,10 +146,11 @@ function parse(md: string): Block[] {
   return blocks;
 }
 
-// ---- Inline: **bold**, *italic* / _italic_, `code`, [text](https://…) ----
+// ---- Inline: **bold**, *italic* / _italic_, `code`, [text](https://…) and
+// [text](/lessons/<id>), which the study coach uses to point at a lesson ----
 
 const INLINE_RE =
-  /(\*\*([^*]+?)\*\*|__([^_]+?)__|`([^`]+?)`|\*([^*\s][^*]*?)\*|_([^_\s][^_]*?)_|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\))/g;
+  /(\*\*([^*]+?)\*\*|__([^_]+?)__|`([^`]+?)`|\*([^*\s][^*]*?)\*|_([^_\s][^_]*?)_|\[([^\]]+)\]\((https?:\/\/[^)\s]+|\/lessons\/[0-9a-f-]{36})\))/g;
 
 function inline(text: string, keyPrefix = ""): React.ReactNode[] {
   const out: React.ReactNode[] = [];
@@ -175,6 +177,16 @@ function inline(text: string, keyPrefix = ""): React.ReactNode[] {
       );
     } else if (m[5] ?? m[6]) {
       out.push(<em key={k}>{inline((m[5] ?? m[6])!, k)}</em>);
+    } else if (m[7] && m[8]?.startsWith("/")) {
+      out.push(
+        <Link
+          key={k}
+          href={m[8]}
+          className="font-medium text-primary underline decoration-primary/30 hover:decoration-primary"
+        >
+          {m[7]}
+        </Link>,
+      );
     } else if (m[7] && m[8]) {
       out.push(
         <a

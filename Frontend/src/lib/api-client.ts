@@ -32,7 +32,7 @@ async function throwFor(res: Response): Promise<never> {
  * tries /api/auth/refresh once and retries the original request
  * (frontend.md §5 point 4); a second failure propagates so the caller can
  * redirect to /login. */
-async function request<T>(path: string, init: RequestInit = {}, isRetry = false): Promise<T> {
+async function send(path: string, init: RequestInit = {}, isRetry = false): Promise<Response> {
   const res = await fetch(path, {
     ...init,
     headers: { "Content-Type": "application/json", ...init.headers },
@@ -41,17 +41,27 @@ async function request<T>(path: string, init: RequestInit = {}, isRetry = false)
   if (res.status === 401 && !isRetry && path !== "/api/auth/refresh") {
     const refreshed = await fetch("/api/auth/refresh", { method: "POST" });
     if (refreshed.ok) {
-      return request<T>(path, init, true);
+      return send(path, init, true);
     }
   }
 
   if (!res.ok) return throwFor(res);
+  return res;
+}
 
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await send(path, init);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 
 export const api = {
+  /** POST whose answer arrives piece by piece. */
+  stream: async (path: string, body: unknown, signal: AbortSignal) => {
+    const res = await send(path, { method: "POST", body: JSON.stringify(body), signal });
+    if (!res.body) throw new ClientApiError(res.status, "UNKNOWN", "Empty response");
+    return res.body;
+  },
   get: <T>(path: string) => request<T>(path, { method: "GET" }),
   post: <T>(path: string, body?: unknown) =>
     request<T>(path, {

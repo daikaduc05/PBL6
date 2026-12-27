@@ -57,6 +57,17 @@ _BLOCKED: list[re.Pattern[str]] = [
 ]
 
 
+# The study coach waits on an AI model, which may think for a while before its
+# first word.
+_SLOW = _rule(r"/me/assistant/chat")
+SLOW_TIMEOUT_SECONDS = 60.0
+
+
+def timeout_for(path: str) -> float | None:
+    """Upstream timeout for a path, or None for the default."""
+    return SLOW_TIMEOUT_SECONDS if _SLOW.match(path) else None
+
+
 def resolve_service(path: str) -> str | None:
     """Service name for a path relative to /api/v1, or None if no service
     serves it from outside (unknown or internal-only)."""
