@@ -425,9 +425,16 @@ export default function AdminUsersPage() {
                           <Badge variant="info">Biên tập viên</Badge>
                         </td>
                         <td className="px-4 py-3">
-                          <Badge variant="success">
-                            <UserCheck className="size-3.5" aria-hidden /> Hoạt động
-                          </Badge>
+                          {editor.status === "ACTIVE" ? (
+                            <Badge variant="success">
+                              <UserCheck className="size-3.5" aria-hidden /> Hoạt động
+                            </Badge>
+                          ) : (
+                            <Badge variant="danger">
+                              <Lock className="size-3.5" aria-hidden />{" "}
+                              {editor.status === "LOCKED" ? "Đã khóa" : "Ngừng hoạt động"}
+                            </Badge>
+                          )}
                         </td>
                         <td className="tabular px-4 py-3 text-text-muted">
                           {new Date(editor.created_at).toLocaleDateString("vi-VN")}

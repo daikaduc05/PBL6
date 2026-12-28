@@ -21,8 +21,11 @@ export async function GET() {
   }
 
   try {
-    const data = await accountApi.get<UserProfile[]>("/admin/editors", { user });
-    return NextResponse.json(data);
+    // The account service answers one page; this page shows a plain list.
+    const { items } = await accountApi.get<{ items: UserProfile[] }>("/admin/editors?size=100", {
+      user,
+    });
+    return NextResponse.json(items);
   } catch (err) {
     return backendErrorResponse(err);
   }
