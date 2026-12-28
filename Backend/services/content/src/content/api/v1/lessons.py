@@ -1,7 +1,8 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query
+from fastapi import status as http_status
 from pbl6_common.deps import UserContext, get_optional_user, require_role
 from pbl6_common.errors import NotFoundError
 from pydantic import BaseModel
@@ -44,6 +45,7 @@ async def list_lessons(
     category_id: uuid.UUID | None = None,
     level: str | None = None,
     q: str | None = None,
+    status: LessonStatus | None = None,
     page: Annotated[int, Query(ge=1)] = 1,
     size: Annotated[int, Query(ge=1, le=100)] = 20,
     service: LessonService = Depends(get_lesson_service),
@@ -54,7 +56,7 @@ async def list_lessons(
         category_id=category_id,
         level=level,
         q=q,
-        status=None if _is_staff(user) else LessonStatus.PUBLISHED,
+        status=status if _is_staff(user) else LessonStatus.PUBLISHED,
         limit=size,
         offset=offset,
     )
@@ -102,7 +104,7 @@ async def get_lesson(
 @router.post(
     "",
     response_model=LessonResponse,
-    status_code=status.HTTP_201_CREATED,
+    status_code=http_status.HTTP_201_CREATED,
     dependencies=[Depends(require_role("ADMIN", "EDITOR"))],
 )
 async def create_lesson(
@@ -127,7 +129,7 @@ async def update_lesson(
 
 @router.delete(
     "/{lesson_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
+    status_code=http_status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(require_role("ADMIN", "EDITOR"))],
 )
 async def delete_lesson(

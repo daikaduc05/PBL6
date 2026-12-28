@@ -22,6 +22,8 @@ export function useApproveLesson() {
     mutationFn: (lessonId: string) => api.post<Lesson>(`/api/admin/lessons/${lessonId}/approve`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "moderation"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "lessons"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "stats"] });
       queryClient.invalidateQueries({ queryKey: ["lessons"] });
     },
   });
@@ -34,6 +36,8 @@ export function useRejectLesson() {
       api.post<Lesson>(`/api/admin/lessons/${lessonId}/reject`, { reason }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "moderation"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "lessons"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "stats"] });
       queryClient.invalidateQueries({ queryKey: ["lessons"] });
     },
   });
