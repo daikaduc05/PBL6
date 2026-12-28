@@ -5,9 +5,10 @@ import { Check, Crown, QrCode, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCheckout } from "@/hooks/use-checkout";
 import { checkoutKey, type StoredCheckout } from "@/hooks/use-payment-watch";
+import { useProfile } from "@/hooks/use-profile";
 import { useToast } from "@/hooks/use-toast";
 import { errorMessageFor } from "@/lib/error-messages";
-import { formatVnd } from "@/lib/utils";
+import { formatDate, formatVnd } from "@/lib/utils";
 import { api, ClientApiError } from "@/lib/api-client";
 import { PLAN, VIP_PERKS, type CheckoutResponse, type UserProfile } from "@/types/api";
 
@@ -15,6 +16,8 @@ export default function CheckoutPage() {
   const router = useRouter();
   const toast = useToast();
   const checkout = useCheckout();
+  const { data: profile } = useProfile();
+  const renewing = Boolean(profile?.is_vip && profile.vip_expired_at);
 
   async function handleCheckout() {
     try {
@@ -36,8 +39,12 @@ export default function CheckoutPage() {
   return (
     <div className="mx-auto max-w-lg space-y-8">
       <div className="animate-rise-in space-y-2 text-center">
-        <h1 className="text-h1 text-text">Nâng cấp VIP</h1>
-        <p className="text-body-lg text-text-muted">Mở khoá toàn bộ bài học và trắc nghiệm.</p>
+        <h1 className="text-h1 text-text">{renewing ? "Gia hạn VIP" : "Nâng cấp VIP"}</h1>
+        <p className="text-body-lg text-text-muted">
+          {renewing && profile?.vip_expired_at
+            ? `Gói hiện tại còn hạn đến ${formatDate(profile.vip_expired_at)}. Thời hạn mới đến ${formatDate(renewedUntil(profile.vip_expired_at))}.`
+            : "Mở khoá toàn bộ bài học và trắc nghiệm."}
+        </p>
       </div>
 
       <section
@@ -93,4 +100,11 @@ export default function CheckoutPage() {
       </p>
     </div>
   );
+}
+
+// The account service adds the plan to the current expiry while it is still
+// running, and to today once it has lapsed.
+function renewedUntil(expiry: string): string {
+  const from = Math.max(Date.parse(expiry), Date.now());
+  return new Date(from + PLAN.duration_days * 86_400_000).toISOString();
 }
