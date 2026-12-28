@@ -133,14 +133,12 @@ export default function ProfilePage() {
             </p>
           </div>
         </div>
-        {!profile.is_vip && (
-          <Button asChild variant="secondary" className="shrink-0">
-            <Link href="/checkout">
-              <Crown className="size-5" strokeWidth={2.5} aria-hidden />
-              Nâng cấp VIP
-            </Link>
-          </Button>
-        )}
+        <Button asChild variant={profile.is_vip ? "primary" : "secondary"} className="shrink-0">
+          <Link href="/checkout">
+            <Crown className="size-5" strokeWidth={2.5} aria-hidden />
+            {profile.is_vip ? "Gia hạn VIP" : "Nâng cấp VIP"}
+          </Link>
+        </Button>
       </section>
 
       <Card className="rounded-xl">
