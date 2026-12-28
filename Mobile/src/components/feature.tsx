@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { router } from "expo-router";
 import * as React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { Float, Plop, PopOnChange } from "@/components/motion";
 import { Badge, Button, Card, VipBadge, styles as ui } from "@/components/ui";
 import { locate, perWeek } from "@/lib/courses";
@@ -407,9 +407,10 @@ function parse(md: string): Block[] {
 }
 
 const INLINE_RE =
-  /(\*\*([^*]+?)\*\*|__([^_]+?)__|`([^`]+?)`|\*([^*\s][^*]*?)\*|_([^_\s][^_]*?)_|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\))/g;
+  /(\*\*([^*]+?)\*\*|__([^_]+?)__|`([^`]+?)`|\*([^*\s][^*]*?)\*|_([^_\s][^_]*?)_|\[([^\]]+)\]\((https?:\/\/[^)\s]+|\/[^)\s]*)\))/g;
 
-/** **bold**, *italic*, `code` and [links] as nested Text spans. */
+/** **bold**, *italic*, `code` and [links] as nested Text spans. A link to a
+ * path in the app (Leo links lessons as /lessons/<id>) opens that screen. */
 function inline(text: string, keyPrefix = ""): React.ReactNode[] {
   const out: React.ReactNode[] = [];
   let last = 0;
@@ -438,7 +439,12 @@ function inline(text: string, keyPrefix = ""): React.ReactNode[] {
       );
     } else if (m[7]) {
       out.push(
-        <Text key={k} style={{ color: colors.primary, textDecorationLine: "underline" }}>
+        <Text
+          key={k}
+          accessibilityRole="link"
+          onPress={() => openLink(m[8]!)}
+          style={{ color: colors.primary, fontFamily: fonts.bodyHeavy, textDecorationLine: "underline" }}
+        >
           {m[7]}
         </Text>,
       );
@@ -447,6 +453,11 @@ function inline(text: string, keyPrefix = ""): React.ReactNode[] {
   }
   if (last < text.length) out.push(text.slice(last));
   return out;
+}
+
+function openLink(href: string) {
+  if (href.startsWith("/")) router.push(href as never);
+  else void Linking.openURL(href);
 }
 
 function List({ items, ordered, depth = 0 }: { items: ListItem[]; ordered: boolean; depth?: number }) {

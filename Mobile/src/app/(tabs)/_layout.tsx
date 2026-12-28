@@ -3,6 +3,7 @@ import { Tabs, router } from "expo-router";
 import * as React from "react";
 import { Pressable, Text, View, type ColorValue } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { CoachLauncher } from "@/components/coach";
 import { Wiggle } from "@/components/motion";
 import { useAuth } from "@/lib/auth";
 import { useUnreadCount } from "@/lib/queries";
@@ -71,37 +72,42 @@ export default function TabsLayout() {
   const { status } = useAuth();
   const { data: unread } = useUnreadCount(status === "signedIn");
   const insets = useSafeAreaInsets();
+  const tabBarHeight = 64 + insets.bottom;
 
   return (
-    <Tabs
-      screenOptions={{
-        ...shellHeader,
-        headerRight: () => <Bell unread={unread ?? 0} />,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarLabelStyle: { fontFamily: fonts.bodyBold, fontSize: 12 },
-        // Leave room for the Android gesture bar / iOS home indicator.
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          height: 64 + insets.bottom,
-          paddingTop: 6,
-          paddingBottom: insets.bottom,
-        },
-        sceneStyle: { backgroundColor: colors.background },
-      }}
-    >
-      <Tabs.Screen name="courses" options={{ title: "Khóa học", tabBarIcon: icon("school", "school-outline") }} />
-      <Tabs.Screen name="index" options={{ title: "Bài học", tabBarIcon: icon("book", "book-outline") }} />
-      <Tabs.Screen
-        name="favorites"
-        options={{ title: "Yêu thích", tabBarIcon: icon("bookmark", "bookmark-outline") }}
-      />
-      <Tabs.Screen
-        name="history"
-        options={{ title: "Tiến độ", tabBarIcon: icon("stats-chart", "stats-chart-outline") }}
-      />
-      <Tabs.Screen name="profile" options={{ title: "Hồ sơ", tabBarIcon: icon("person", "person-outline") }} />
-    </Tabs>
+    <View style={{ flex: 1 }}>
+      <Tabs
+        screenOptions={{
+          ...shellHeader,
+          headerRight: () => <Bell unread={unread ?? 0} />,
+          tabBarActiveTintColor: colors.primary,
+          tabBarInactiveTintColor: colors.textMuted,
+          tabBarLabelStyle: { fontFamily: fonts.bodyBold, fontSize: 12 },
+          // Leave room for the Android gesture bar / iOS home indicator.
+          tabBarStyle: {
+            backgroundColor: colors.surface,
+            borderTopColor: colors.border,
+            height: tabBarHeight,
+            paddingTop: 6,
+            paddingBottom: insets.bottom,
+          },
+          sceneStyle: { backgroundColor: colors.background },
+        }}
+      >
+        <Tabs.Screen name="courses" options={{ title: "Khóa học", tabBarIcon: icon("school", "school-outline") }} />
+        <Tabs.Screen name="index" options={{ title: "Bài học", tabBarIcon: icon("book", "book-outline") }} />
+        <Tabs.Screen
+          name="favorites"
+          options={{ title: "Yêu thích", tabBarIcon: icon("bookmark", "bookmark-outline") }}
+        />
+        <Tabs.Screen
+          name="history"
+          options={{ title: "Tiến độ", tabBarIcon: icon("stats-chart", "stats-chart-outline") }}
+        />
+        <Tabs.Screen name="profile" options={{ title: "Hồ sơ", tabBarIcon: icon("person", "person-outline") }} />
+      </Tabs>
+      {/* Leo, the study coach, on every tab, as on every page of the web. */}
+      {status === "signedIn" ? <CoachLauncher bottom={tabBarHeight} /> : null}
+    </View>
   );
 }

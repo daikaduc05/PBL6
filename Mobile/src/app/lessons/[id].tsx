@@ -2,6 +2,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { LessonComments } from "@/components/comments";
+import { AskLeo } from "@/components/coach";
 import { AudioPlayer, CourseNav, FavoriteButton, LessonBody, LevelPips, VipGate } from "@/components/feature";
 import { Float, Plop, RiseIn } from "@/components/motion";
 import { Button, Card, ErrorView, Loading, Page, VipBadge, styles as ui } from "@/components/ui";
@@ -29,7 +31,10 @@ export default function LessonDetailScreen() {
 
   const l = lesson.data;
   const info = levelInfo(l.level);
-  const locked = l.access === "vip" && !profile.data?.is_vip;
+  // Staff read VIP lessons too: they write them and moderate the comments.
+  const p = profile.data;
+  const canReadVip = Boolean(p?.is_vip) || p?.role === "ADMIN" || p?.role === "EDITOR";
+  const locked = l.access === "vip" && !canReadVip;
   const audio = (media.data ?? []).find((m) => m.kind === "audio");
   const images = (media.data ?? []).filter((m) => m.kind === "image");
 
@@ -128,6 +133,9 @@ export default function LessonDetailScreen() {
                 style={{ alignSelf: "flex-start", borderColor: "transparent" }}
               />
             </View>
+
+            <AskLeo lessonId={l.id} isVip={Boolean(p?.is_vip)} />
+            <LessonComments lessonId={l.id} viewer={p} />
           </>
         )}
       </ScrollView>

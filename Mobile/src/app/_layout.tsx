@@ -90,6 +90,7 @@ function AuthGate() {
         <Stack.Screen name="quiz/[id]" options={{ title: "Bài kiểm tra" }} />
         {/* Opened from the bell in the tab header, as on the web. */}
         <Stack.Screen name="notifications" options={{ title: "Thông báo" }} />
+        <Stack.Screen name="coach" options={{ title: "Leo, trợ lý học tập" }} />
         <Stack.Screen name="checkout" options={{ title: "Nâng cấp VIP" }} />
         <Stack.Screen name="change-password" options={{ title: "Đổi mật khẩu" }} />
         <Stack.Screen name="notification-settings" options={{ title: "Cài đặt nhắc học" }} />
