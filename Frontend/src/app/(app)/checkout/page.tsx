@@ -4,11 +4,12 @@ import { useRouter } from "next/navigation";
 import { Check, Crown, QrCode, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCheckout } from "@/hooks/use-checkout";
+import { checkoutKey, type StoredCheckout } from "@/hooks/use-payment-watch";
 import { useToast } from "@/hooks/use-toast";
 import { errorMessageFor } from "@/lib/error-messages";
 import { formatVnd } from "@/lib/utils";
-import { ClientApiError } from "@/lib/api-client";
-import { PLAN, VIP_PERKS, type CheckoutResponse } from "@/types/api";
+import { api, ClientApiError } from "@/lib/api-client";
+import { PLAN, VIP_PERKS, type CheckoutResponse, type UserProfile } from "@/types/api";
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -17,11 +18,15 @@ export default function CheckoutPage() {
 
   async function handleCheckout() {
     try {
+      // The VIP expiry before paying: the result page waits for it to move,
+      // so a renewal is not taken as paid before any money is sent.
+      const before = await api.get<UserProfile>("/api/users/me");
       const result: CheckoutResponse = await checkout.mutateAsync(PLAN.code);
       // No GET /payments/{id} exists on the backend (ER diagram dropped
       // it) — the result page can't re-fetch, so it's handed the QR
       // payload directly via sessionStorage and reads it back.
-      sessionStorage.setItem(`pbl6_checkout_${result.transaction_id}`, JSON.stringify(result));
+      const order: StoredCheckout = { ...result, vip_before: before.vip_expired_at };
+      sessionStorage.setItem(checkoutKey(result.transaction_id), JSON.stringify(order));
       router.push(`/checkout/result?tx=${result.transaction_id}`);
     } catch (err) {
       toast.error(err instanceof ClientApiError ? errorMessageFor(err.code) : "Đã có lỗi xảy ra.");

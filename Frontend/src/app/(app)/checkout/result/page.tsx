@@ -4,14 +4,13 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, Copy, Crown, RotateCcw, SearchX } from "lucide-react";
+import { ArrowRight, Copy, Crown, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/state";
 import { Spinner } from "@/components/ui/spinner";
-import { useVipPoll } from "@/hooks/use-vip-poll";
+import { checkoutKey, usePaymentWatch, type StoredCheckout } from "@/hooks/use-payment-watch";
 import { useToast } from "@/hooks/use-toast";
 import { formatVnd } from "@/lib/utils";
-import type { CheckoutResponse } from "@/types/api";
 
 // frontend.md §6, "The VIP eventual-consistency case (T33)": after
 // checkout, poll GET /users/me for up to 10s. While not VIP yet, show
@@ -31,14 +30,14 @@ function CheckoutResult() {
   const txId = searchParams.get("tx");
   const toast = useToast();
 
-  const [checkoutInfo, setCheckoutInfo] = React.useState<CheckoutResponse | null>(null);
+  const [checkoutInfo, setCheckoutInfo] = React.useState<StoredCheckout | null>(null);
   React.useEffect(() => {
     if (!txId) return;
-    const raw = sessionStorage.getItem(`pbl6_checkout_${txId}`);
-    if (raw) setCheckoutInfo(JSON.parse(raw) as CheckoutResponse);
+    const raw = sessionStorage.getItem(checkoutKey(txId));
+    if (raw) setCheckoutInfo(JSON.parse(raw) as StoredCheckout);
   }, [txId]);
 
-  const { data: profile, exhausted } = useVipPoll(!!txId);
+  const { paid } = usePaymentWatch(checkoutInfo);
 
   function copyContent() {
     if (!checkoutInfo) return;
@@ -63,7 +62,7 @@ function CheckoutResult() {
     );
   }
 
-  if (profile?.is_vip) {
+  if (paid) {
     return (
       <section className="animate-plop mx-auto max-w-lg overflow-hidden rounded-xl bg-clay-mint p-8 text-center text-text clay-fill sm:p-12">
         <span className="animate-pop mx-auto flex size-24 -rotate-6 items-center justify-center rounded-xl bg-surface shadow-md">
@@ -147,29 +146,15 @@ function CheckoutResult() {
           ))}
         </dl>
 
-        {exhausted ? (
-          <div
-            role="status"
-            className="space-y-3 rounded-lg bg-secondary/25 p-4 text-center text-body text-text"
-          >
-            <p>
-              Giao dịch có thể mất thêm chút thời gian. VIP sẽ tự kích hoạt ngay khi hệ thống nhận
-              được thanh toán.
-            </p>
-            <Button variant="outline" onClick={() => window.location.reload()}>
-              <RotateCcw className="size-4" strokeWidth={2.5} aria-hidden />
-              Kiểm tra lại
-            </Button>
-          </div>
-        ) : (
-          <p
-            role="status"
-            className="flex items-center justify-center gap-3 font-display text-lg font-bold text-text-muted"
-          >
+        <div role="status" className="space-y-2 text-center">
+          <p className="flex items-center justify-center gap-3 font-display text-lg font-bold text-text-muted">
             <Spinner className="size-6" />
             Đang chờ xác nhận thanh toán…
           </p>
-        )}
+          <p className="text-body-sm text-text-muted">
+            Trang tự chuyển sang màn hình thành công ngay khi nhận được tiền, bạn không cần tải lại.
+          </p>
+        </div>
       </section>
     </div>
   );

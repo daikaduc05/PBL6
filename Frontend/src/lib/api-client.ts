@@ -45,6 +45,13 @@ async function refreshSession(startedAt: number): Promise<boolean> {
   return refreshing;
 }
 
+/** Renews the session now, sharing a refresh that is already under way: for
+ * when the access token is known to be out of date (an account that has just
+ * become VIP). */
+export function renewSession(): Promise<boolean> {
+  return refreshSession(performance.now());
+}
+
 /** Calls this app's own /api/* route handlers (same-origin, cookies sent
  * automatically) — never the backend services directly (frontend.md §6:
  * "No inline fetch in a component — go through api-client"). On a 401,
