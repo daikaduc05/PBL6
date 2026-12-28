@@ -8,6 +8,9 @@ import type {
   CheckoutResponse,
   FavoritesResponse,
   HistoryItem,
+  AssistantStatus,
+  LessonComment,
+  Recommendation,
   Lesson,
   LessonLevel,
   LessonPage,
@@ -269,5 +272,51 @@ export function useUpdateNotificationSettings() {
     mutationFn: (body: { enable_daily_reminder: boolean; reminder_hour: number; reminder_minute: number }) =>
       api.put<NotificationSettings>("/api/notifications/settings", body),
     onSuccess: (s) => qc.setQueryData(["notification-settings"], s),
+  });
+}
+
+// ---- comments -------------------------------------------------------------------
+export function useComments(lessonId: string, enabled = true) {
+  return useQuery({
+    queryKey: ["comments", lessonId],
+    queryFn: () => api.get<LessonComment[]>(`/api/lessons/${lessonId}/comments`),
+    enabled,
+  });
+}
+
+export function useAddComment(lessonId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { content: string; parent_id: string | null }) =>
+      api.post<LessonComment>(`/api/lessons/${lessonId}/comments`, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["comments", lessonId] }),
+  });
+}
+
+export function useDeleteComment(lessonId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.del<void>(`/api/comments/${id}`),
+    // Also after a failure: someone else may have deleted it already.
+    onSettled: () => qc.invalidateQueries({ queryKey: ["comments", lessonId] }),
+  });
+}
+
+// ---- Leo, the study coach --------------------------------------------------------
+export function useRecommendations(enabled = true) {
+  return useQuery({
+    queryKey: ["recommendations"],
+    queryFn: () => api.get<Recommendation[]>("/api/me/recommendations"),
+    enabled,
+  });
+}
+
+export const ASSISTANT_STATUS_KEY = ["assistant-status"];
+
+export function useAssistantStatus(enabled: boolean) {
+  return useQuery({
+    queryKey: ASSISTANT_STATUS_KEY,
+    queryFn: () => api.get<AssistantStatus>("/api/me/assistant"),
+    enabled,
   });
 }

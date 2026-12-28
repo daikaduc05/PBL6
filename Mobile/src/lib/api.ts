@@ -1,3 +1,4 @@
+import { fetch as streamingFetch } from "expo/fetch";
 import * as SecureStore from "expo-secure-store";
 import type { ApiErrorBody, TokenPair } from "@/types/api";
 
@@ -83,6 +84,10 @@ async function toError(res: Response): Promise<ApiError> {
 
 // ---- refresh: one in-flight request shared by every caller ------------------
 let refreshing: Promise<boolean> | null = null;
+/** Goes up with every successful refresh. A request that failed with a token
+ * older than the latest refresh just retries: a refresh token works only
+ * once, so requests that fail together must not each spend one. */
+let generation = 0;
 
 export function refreshSession(): Promise<boolean> {
   if (!refreshing) {
@@ -95,6 +100,7 @@ export function refreshSession(): Promise<boolean> {
       }).catch(() => null);
       if (!res || !res.ok) return false;
       await saveTokens((await res.json()) as TokenPair);
+      generation += 1;
       return true;
     })().finally(() => {
       refreshing = null;
@@ -103,25 +109,77 @@ export function refreshSession(): Promise<boolean> {
   return refreshing;
 }
 
-async function request<T>(method: string, path: string, body?: unknown, isRetry = false): Promise<T> {
+/** Renews the session for a request sent at `sentAt` (a generation). */
+function renewFor(sentAt: number): Promise<boolean> {
+  return generation > sentAt ? Promise.resolve(true) : refreshSession();
+}
+
+function authHeaders(): Record<string, string> {
   const headers: Record<string, string> = { "Content-Type": "application/json", ...MOBILE_HEADERS };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  return headers;
+}
 
+/** What to do about a refused request: "retry" once the session is renewed,
+ * or "fail". 401 means the access token is stale; 403 can mean the same for
+ * an account that has just become VIP, because the tier is written into the
+ * token. A 403 that persists after the renewal is a real refusal. */
+async function recover(status: number, path: string, sentAt: number): Promise<"retry" | "fail"> {
+  if (!refreshToken || path.startsWith("/api/auth/")) return "fail";
+  if (status === 401) {
+    if (await renewFor(sentAt)) return "retry";
+    await clearTokens();
+    onSessionExpired?.();
+    return "fail";
+  }
+  if (status === 403) return (await renewFor(sentAt)) ? "retry" : "fail";
+  return "fail";
+}
+
+async function request<T>(method: string, path: string, body?: unknown, isRetry = false): Promise<T> {
+  const sentAt = generation;
   const res = await rawFetch(path, {
     method,
-    headers,
+    headers: authHeaders(),
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
-  if (res.status === 401 && !isRetry && refreshToken && !path.startsWith("/api/auth/")) {
-    if (await refreshSession()) return request<T>(method, path, body, true);
-    await clearTokens();
-    onSessionExpired?.();
+  if ((res.status === 401 || res.status === 403) && !isRetry) {
+    if ((await recover(res.status, path, sentAt)) === "retry") return request<T>(method, path, body, true);
   }
   if (!res.ok) throw await toError(res);
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/** POST that answers with a stream (server-sent events), read as it arrives.
+ * React Native's own fetch buffers the whole body, so this uses Expo's. */
+export async function postStream(
+  path: string,
+  body: unknown,
+  signal: AbortSignal,
+  isRetry = false,
+): Promise<ReadableStream<Uint8Array>> {
+  const sentAt = generation;
+  let res: Awaited<ReturnType<typeof streamingFetch>>;
+  try {
+    res = await streamingFetch(`${API_BASE_URL}${path}`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (err) {
+    if (signal.aborted) throw err;
+    throw new ApiError(0, "NETWORK_ERROR", "Không kết nối được máy chủ. Kiểm tra mạng và thử lại.");
+  }
+  if ((res.status === 401 || res.status === 403) && !isRetry) {
+    if ((await recover(res.status, path, sentAt)) === "retry") return postStream(path, body, signal, true);
+  }
+  if (!res.ok) throw await toError(res as unknown as Response);
+  if (!res.body) throw new ApiError(0, "NETWORK_ERROR", "Máy chủ không gửi câu trả lời.");
+  return res.body as ReadableStream<Uint8Array>;
 }
 
 export const api = {
