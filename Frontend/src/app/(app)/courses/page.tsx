@@ -5,16 +5,7 @@ import { ArrowRight, GraduationCap } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { useHistory } from "@/hooks/use-history";
-import { courses, progress, perWeek } from "@/lib/courses";
-
-const goals: Record<string, string> = {
-  "toeic-450": "Nghe câu hỏi ngắn, đọc thông báo và nắm ngữ pháp cơ bản.",
-  "toeic-700": "Xử lý hội thoại công việc, email và đối chiếu nhiều tài liệu.",
-  "toeic-900": "Suy luận hàm ý, phân tích điều khoản và ngoại lệ.",
-  "ielts-beginner": "Làm quen bốn kỹ năng qua các chủ đề đời thường.",
-  "ielts-55": "Luyện từng dạng đề, kể chuyện và triển khai đoạn văn.",
-  "ielts-70": "Phân tích số liệu, phản biện và đánh giá bằng chứng.",
-};
+import { courseGoals, courses, progress, perWeek } from "@/lib/courses";
 
 export default function CoursesPage() {
   const history = useHistory();
@@ -53,7 +44,7 @@ export default function CoursesPage() {
                         <h3 className="text-h2 mt-1">{course.name}</h3>
                       </div>
                       <div className="flex flex-1 flex-col gap-4 p-5">
-                        <p className="flex-1 text-text-muted">{goals[course.slug]}</p>
+                        <p className="flex-1 text-text-muted">{courseGoals[course.slug]}</p>
                         {history.data ? (
                           <>
                             <progress

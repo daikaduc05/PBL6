@@ -32,6 +32,9 @@ class ChatRequest(BaseModel):
 
     messages: list[ChatMessage] = Field(min_length=1, max_length=MAX_TURNS)
     lesson_id: UUID | None = Field(default=None, description="The lesson open on screen")
+    roadmaps: bool = Field(
+        default=False, description="The client can show a `roadmap` event, so one may be proposed"
+    )
 
     @model_validator(mode="after")
     def _check_turns(self) -> "ChatRequest":

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import type { Recommendation } from "@/types/coach";
 
 const LABELS: Record<Recommendation["reason"], string> = {
+  roadmap: "Lộ trình",
   review: "Ôn lại",
   retry: "Làm lại",
   continue: "Học tiếp",

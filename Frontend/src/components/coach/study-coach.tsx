@@ -5,11 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Crown, Send, Square, Trash2, X } from "lucide-react";
 import { Lion } from "@/components/coach/lion";
+import { RoadmapCard } from "@/components/coach/roadmap-card";
 import { LessonBody } from "@/components/feature/lesson-body";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useAssistantStatus, useCoachChat, useRecommendations } from "@/hooks/use-coach";
+import { onAskLeo } from "@/lib/ask-leo";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/types/coach";
 
@@ -27,7 +29,17 @@ export function StudyCoach({
 }) {
   const pathname = usePathname();
   const [open, setOpen] = React.useState(false);
+  const [question, setQuestion] = React.useState("");
   const openerRef = React.useRef<HTMLButtonElement>(null);
+
+  React.useEffect(
+    () =>
+      onAskLeo((text) => {
+        setQuestion(text);
+        setOpen(true);
+      }),
+    [],
+  );
 
   // On a phone the panel covers the page, so following a lesson link in an
   // answer has to uncover it. The conversation is kept.
@@ -42,7 +54,10 @@ export function StudyCoach({
     wasOpen.current = open;
   }, [open]);
 
-  const close = () => setOpen(false);
+  const close = () => {
+    setOpen(false);
+    setQuestion("");
+  };
 
   // Not during a quiz: it is there to check what the learner knows alone.
   if (pathname.startsWith("/quiz")) return null;
@@ -67,7 +82,12 @@ export function StudyCoach({
           className="fixed inset-x-2 bottom-2 top-20 z-[var(--z-modal)] flex flex-col overflow-hidden rounded-xl bg-surface shadow-lg sm:left-auto sm:right-6 sm:top-auto sm:h-[min(640px,calc(100svh-7rem))] sm:w-[420px] lg:bottom-6"
         >
           {isVip ? (
-            <Conversation userId={userId} lessonId={lessonIdFrom(pathname)} onClose={close} />
+            <Conversation
+              userId={userId}
+              lessonId={lessonIdFrom(pathname)}
+              question={question}
+              onClose={close}
+            />
           ) : (
             <>
               <PanelHeader onClose={close} />
@@ -256,10 +276,13 @@ function useTalking(last: ChatMessage | undefined, pending: boolean): boolean {
 function Conversation({
   userId,
   lessonId,
+  question,
   onClose,
 }: {
   userId: string;
   lessonId: string | null;
+  /** Put into the input, for the learner to check and send. */
+  question: string;
   onClose: () => void;
 }) {
   const status = useAssistantStatus(true);
@@ -276,6 +299,9 @@ function Conversation({
 
   React.useEffect(() => inputRef.current?.focus(), []);
   React.useEffect(() => {
+    if (question) setDraft(question);
+  }, [question]);
+  React.useEffect(() => {
     // An empty chat starts at the top, where Leo is dancing.
     if (messages.length > 0 || error) endRef.current?.scrollIntoView({ block: "end" });
   }, [messages, error]);
@@ -290,7 +316,7 @@ function Conversation({
   const starters = [
     lessonId ? "Giải thích ngắn gọn bài này giúp mình" : "Mình nên học gì tiếp theo?",
     "Mình đang yếu ở chủ đề nào?",
-    "Lập kế hoạch học 7 ngày cho mình",
+    "Đề xuất lộ trình học cho mình",
   ];
 
   return (
@@ -343,25 +369,29 @@ function Conversation({
 
         <div className="space-y-4" role="log" aria-busy={pending}>
           {messages.map((m, i) => (
-            <div
-              key={i}
-              className={cn(
-                "w-fit max-w-[90%] rounded-lg px-4 py-3 [overflow-wrap:anywhere]",
-                m.role === "user"
-                  ? "ml-auto whitespace-pre-wrap bg-primary text-body-sm text-primary-foreground"
-                  : "bg-surface-2",
+            <React.Fragment key={i}>
+              {m.content.trim() && (
+                <div
+                  className={cn(
+                    "w-fit max-w-[90%] rounded-lg px-4 py-3 [overflow-wrap:anywhere]",
+                    m.role === "user"
+                      ? "ml-auto whitespace-pre-wrap bg-primary text-body-sm text-primary-foreground"
+                      : "bg-surface-2",
+                  )}
+                >
+                  <span className="sr-only">{m.role === "user" ? "Bạn: " : "Leo: "}</span>
+                  {m.role === "user" ? (
+                    m.content
+                  ) : (
+                    <LessonBody
+                      markdown={m.content}
+                      className="space-y-3 text-body-sm [&_h2]:pt-1 [&_h2]:text-body [&_h2]:font-bold [&_h3]:pt-1 [&_h3]:text-body [&_h3]:font-bold"
+                    />
+                  )}
+                </div>
               )}
-            >
-              <span className="sr-only">{m.role === "user" ? "Bạn: " : "Leo: "}</span>
-              {m.role === "user" ? (
-                m.content
-              ) : (
-                <LessonBody
-                  markdown={m.content}
-                  className="space-y-3 text-body-sm [&_h2]:pt-1 [&_h2]:text-body [&_h2]:font-bold [&_h3]:pt-1 [&_h3]:text-body [&_h3]:font-bold"
-                />
-              )}
-            </div>
+              {m.roadmap && <RoadmapCard proposal={m.roadmap} />}
+            </React.Fragment>
           ))}
         </div>
 

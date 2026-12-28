@@ -19,7 +19,7 @@ _MAX_REVIEWS = 2
 _MAX_TOPICS = 3
 _MAX_FAVORITES = 2
 
-Reason = Literal["review", "continue", "level_up", "favorite", "retry", "start"]
+Reason = Literal["roadmap", "review", "continue", "level_up", "favorite", "retry", "start"]
 
 
 @dataclass(frozen=True)
