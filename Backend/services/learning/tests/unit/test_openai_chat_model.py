@@ -6,7 +6,12 @@ import uuid
 import httpx2  # the HTTP library the OpenAI SDK uses
 import openai
 import pytest
-from learning.services.assistant_service import ChatModelError, ChatTurn, OpenAIChatModel
+from learning.services.assistant_service import (
+    ChatModelError,
+    ChatTurn,
+    OpenAIChatModel,
+    ProposedRoadmap,
+)
 
 DELTA = {
     "type": "response.output_text.delta",
@@ -53,11 +58,13 @@ def stream_of(*events: dict) -> Provider:
     return Provider(200, text, "text/event-stream")
 
 
-async def answer(provider: Provider) -> list[str]:
+async def answer(provider: Provider, catalog: str | None = None) -> list:
     http = openai.DefaultAsyncHttpxClient(transport=httpx2.ASGITransport(app=provider))
     client = openai.AsyncOpenAI(api_key="test", max_retries=0, http_client=http)
     model = OpenAIChatModel(client, "some-model")
-    return [x async for x in model.stream(data="DATA", turns=[ChatTurn("user", "Hi")])]
+    return [
+        x async for x in model.stream(data="DATA", turns=[ChatTurn("user", "Hi")], catalog=catalog)
+    ]
 
 
 async def test_streams_text_and_asks_openai_not_to_store_it():
@@ -91,3 +98,32 @@ async def test_http_errors_keep_only_the_code():
     body = json.dumps({"error": {"message": "secret detail", "code": "insufficient_quota"}})
     with pytest.raises(ChatModelError, match="^HTTP 429 insufficient_quota$"):
         await answer(Provider(429, body, "application/json"))
+
+
+def proposal(arguments: str) -> dict:
+    item = {
+        "type": "function_call",
+        "id": "f",
+        "call_id": "c",
+        "name": "propose_roadmap",
+        "arguments": arguments,
+        "status": "completed",
+    }
+    return {"type": "response.output_item.done", "output_index": 1, "item": item}
+
+
+async def test_a_roadmap_can_be_proposed_only_with_a_catalog():
+    done = {"type": "response.completed", "response": RESPONSE}
+    provider = stream_of(DELTA, proposal('{"goal": "TOEIC 700", "lessons": [3, 1]}'), done)
+    assert await answer(provider, "CATALOG") == ["Chào", ProposedRoadmap("TOEIC 700", [3, 1])]
+    assert [m["content"] for m in provider.request["input"]] == ["CATALOG", "DATA", "Hi"]
+    assert [t["name"] for t in provider.request["tools"]] == ["propose_roadmap"]
+
+    provider = stream_of(DELTA, done)
+    await answer(provider)
+    assert not provider.request["tools"]
+
+
+async def test_an_unreadable_roadmap_is_an_error():
+    with pytest.raises(ChatModelError):
+        await answer(stream_of(proposal('{"goal": "TOEIC')), "CATALOG")

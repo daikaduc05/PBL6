@@ -13,12 +13,14 @@ from learning.deps import (
     get_content_reader,
     get_favorite_repo,
     get_history_repo,
+    get_roadmap_repo,
 )
 from learning.main import app
 from learning.models.favorite import FavoriteLesson
 from learning.models.history import History
+from learning.models.roadmap import Roadmap
 from learning.services.assistant_quota import AssistantQuota
-from learning.services.assistant_service import ChatModelError, LessonText
+from learning.services.assistant_service import ChatModelError, LessonText, ProposedRoadmap
 from learning.services.recommendation import CatalogLesson
 from redis.exceptions import ConnectionError as RedisConnectionError
 
@@ -65,11 +67,11 @@ class FakeRedis:
 
 class FakeModel:
     def __init__(self):
-        self.parts: list[str | Exception] = ["Chào ", "bạn"]
+        self.parts: list[str | ProposedRoadmap | Exception] = ["Chào ", "bạn"]
         self.calls: list[dict] = []
 
-    async def stream(self, *, data, turns):
-        self.calls.append({"data": data, "turns": turns})
+    async def stream(self, *, data, turns, catalog):
+        self.calls.append({"data": data, "turns": turns, "catalog": catalog})
         for part in self.parts:
             if isinstance(part, Exception):
                 raise part
@@ -101,6 +103,28 @@ class FakeAccount:
         return "Lan\nAnh"
 
 
+class FakeRoadmaps:
+    def __init__(self):
+        self.saved: Roadmap | None = None
+
+    async def get(self, user_id):
+        assert user_id == USER
+        return self.saved
+
+    async def save(self, user_id, goal, lesson_ids):
+        now = datetime(2026, 12, 28, tzinfo=UTC)
+        self.saved = Roadmap(user_id=user_id, goal=goal, lesson_ids=lesson_ids, created_at=now)
+        return self.saved
+
+    async def delete(self, user_id):
+        self.saved = None
+
+
+@pytest.fixture
+def roadmaps():
+    return FakeRoadmaps()
+
+
 @pytest.fixture
 def redis():
     return FakeRedis()
@@ -112,7 +136,7 @@ def model():
 
 
 @pytest.fixture
-async def client(redis, model):
+async def client(redis, model, roadmaps):
     app.dependency_overrides.update(
         {
             get_chat_model: lambda: model,
@@ -121,6 +145,7 @@ async def client(redis, model):
             get_favorite_repo: FakeFavorites,
             get_content_reader: FakeContent,
             get_account_reader: FakeAccount,
+            get_roadmap_repo: lambda: roadmaps,
         }
     )
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
@@ -231,3 +256,61 @@ async def test_recommendations_are_open_to_normal_accounts(client):
             "message": "Bạn được 45 điểm ở bài này, nên ôn lại trước khi học tiếp.",
         }
     ]
+
+
+ROADMAP = "/api/v1/me/roadmap"
+
+
+async def test_leo_proposes_only_real_lessons_and_saves_nothing(client, model, roadmaps):
+    model.parts = ["Đây nhé.", ProposedRoadmap("TOEIC  700", [1, 99, 0, 1])]
+    got = events(await client.post(CHAT, json={**ASK, "roadmaps": True}, headers=headers()))
+    assert got[1] == {
+        "type": "roadmap",
+        "goal": "TOEIC 700",
+        "lessons": [{"lesson_id": str(LESSON.id), "title": "Present Simple", "level": "easy"}],
+    }
+    assert "1. Present Simple | Ngữ pháp | easy" in model.calls[0]["catalog"]
+    assert roadmaps.saved is None
+
+
+async def test_a_proposal_without_any_real_lesson_is_no_answer(client, redis, model):
+    model.parts = [ProposedRoadmap("TOEIC", [99])]
+    got = events(await client.post(CHAT, json={**ASK, "roadmaps": True}, headers=headers()))
+    assert [e["type"] for e in got] == ["error"]
+    assert redis.used == 0
+
+
+async def test_older_apps_are_not_offered_roadmaps(client, model):
+    await client.post(CHAT, json=ASK, headers=headers())
+    assert model.calls[0]["catalog"] is None
+
+
+async def test_roadmap_is_saved_tracked_and_deleted(client, model):
+    normal = headers("normal")
+    assert (await client.get(ROADMAP, headers=normal)).json() is None
+    body = {"goal": " TOEIC 450 ", "lesson_ids": [str(LESSON.id)] * 2}
+    assert (await client.put(ROADMAP, json=body, headers=normal)).status_code == 200
+
+    saved = (await client.get(ROADMAP, headers=normal)).json()
+    assert (saved["goal"], saved["completed"]) == ("TOEIC 450", 0)
+    assert saved["current_lesson_id"] == str(LESSON.id)
+    assert [(x["score"], x["done"]) for x in saved["lessons"]] == [(45, False)]
+
+    [first] = (await client.get("/api/v1/me/recommendations", headers=normal)).json()
+    assert (first["reason"], first["lesson_id"]) == ("roadmap", str(LESSON.id))
+
+    await client.post(CHAT, json=ASK, headers=headers())
+    assert '"goal": "TOEIC 450"' in model.calls[0]["data"]
+
+    assert (await client.delete(ROADMAP, headers=normal)).status_code == 204
+    assert (await client.get(ROADMAP, headers=normal)).json() is None
+
+
+@pytest.mark.parametrize(
+    "change", [{"lesson_ids": []}, {"lesson_ids": [str(uuid.uuid4())]}, {"goal": " "}]
+)
+async def test_a_bad_roadmap_is_not_saved(client, roadmaps, change):
+    body = {"goal": "TOEIC", "lesson_ids": [str(LESSON.id)], **change}
+    response = await client.put(ROADMAP, json=body, headers=headers("normal"))
+    assert response.status_code in (400, 422)
+    assert roadmaps.saved is None

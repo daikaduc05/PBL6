@@ -2,11 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StudyCoach } from "@/components/coach/study-coach";
+import { askLeo } from "@/lib/ask-leo";
 
 const LESSON = "7b2714f2-b785-4306-89f3-64c2bd8d2f33";
 let pathname = "/categories";
 let reply: () => Response;
-const chatBodies: unknown[] = [];
+const chatBodies: { messages: { role: string; content: string }[] }[] = [];
+const saved: unknown[] = [];
+let roadmap: object | null = null;
 
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 
@@ -35,6 +38,8 @@ describe("StudyCoach", () => {
     pathname = "/categories";
     sessionStorage.clear();
     chatBodies.length = 0;
+    saved.length = 0;
+    roadmap = null;
     Element.prototype.scrollIntoView = vi.fn();
     vi.stubGlobal(
       "fetch",
@@ -43,6 +48,14 @@ describe("StudyCoach", () => {
           return Response.json({ enabled: true, daily_limit: 50, remaining: 10 });
         if (url === "/api/me/recommendations")
           return Response.json([{ lesson_id: LESSON, title: "Câu điều kiện", level: "easy" }]);
+        if (url === "/api/me/roadmap") {
+          if (init.method === "PUT") {
+            const body = JSON.parse(init.body as string);
+            saved.push(body);
+            roadmap = { goal: body.goal, lessons: [{ lesson_id: LESSON }] };
+          }
+          return Response.json(roadmap);
+        }
         chatBodies.push(JSON.parse(init.body as string));
         return reply();
       }),
@@ -66,9 +79,41 @@ describe("StudyCoach", () => {
     );
     expect(await screen.findByText(/Còn 9\/50 tin/)).toBeInTheDocument();
     expect(chatBodies).toEqual([
-      { messages: [{ role: "user", content: "Học gì?" }], lesson_id: LESSON },
+      { messages: [{ role: "user", content: "Học gì?" }], lesson_id: LESSON, roadmaps: true },
     ]);
     expect(JSON.parse(sessionStorage.getItem("coach:u1")!)).toHaveLength(2);
+  });
+
+  it("saves a proposed roadmap only once the learner agrees", async () => {
+    const lessons = [{ lesson_id: LESSON, title: "Câu điều kiện", level: "easy" }];
+    reply = () =>
+      sse({ type: "roadmap", goal: "TOEIC 700", lessons }, { type: "done", remaining: 9 });
+    show();
+    const input = await ask("Đề xuất lộ trình");
+
+    const accept = await screen.findByRole("button", { name: "Dùng lộ trình này" });
+    expect(saved).toEqual([]);
+    fireEvent.click(accept);
+    expect(await screen.findByRole("link", { name: "Xem lộ trình" })).toHaveAttribute(
+      "href",
+      "/roadmap",
+    );
+    expect(saved).toEqual([{ goal: "TOEIC 700", lesson_ids: [LESSON] }]);
+
+    // The next question tells Leo what was on the card.
+    fireEvent.change(input, { target: { value: "Đổi bài 1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gửi" }));
+    await waitFor(() => expect(chatBodies).toHaveLength(2));
+    expect(chatBodies[1].messages[1].content).toContain("1. Câu điều kiện");
+  });
+
+  it("opens with a question another page asks", async () => {
+    show();
+    act(() => askLeo("Mục tiêu của mình: IELTS 6.5"));
+    expect(await screen.findByLabelText("Câu hỏi cho Leo")).toHaveValue(
+      "Mục tiêu của mình: IELTS 6.5",
+    );
+    expect(chatBodies).toEqual([]);
   });
 
   it("gives the question back when there is no answer", async () => {

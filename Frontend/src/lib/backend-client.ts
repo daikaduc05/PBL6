@@ -178,6 +178,8 @@ export const learningApi = {
   get: <T>(path: string, opts?: CallOptions) => call<T>("learning", path, opts),
   post: <T>(path: string, body?: unknown, opts?: CallOptions) =>
     call<T>("learning", path, { ...opts, method: "POST", body }),
+  put: <T>(path: string, body?: unknown, opts?: CallOptions) =>
+    call<T>("learning", path, { ...opts, method: "PUT", body }),
   delete: <T>(path: string, opts?: CallOptions) =>
     call<T>("learning", path, { ...opts, method: "DELETE" }),
 };

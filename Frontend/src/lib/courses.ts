@@ -6,6 +6,15 @@ export type Course = (typeof courses)[number];
 export const perWeek = 3;
 export const passScore = 80;
 
+export const courseGoals: Record<string, string> = {
+  "toeic-450": "Nghe câu hỏi ngắn, đọc thông báo và nắm ngữ pháp cơ bản.",
+  "toeic-700": "Xử lý hội thoại công việc, email và đối chiếu nhiều tài liệu.",
+  "toeic-900": "Suy luận hàm ý, phân tích điều khoản và ngoại lệ.",
+  "ielts-beginner": "Làm quen bốn kỹ năng qua các chủ đề đời thường.",
+  "ielts-55": "Luyện từng dạng đề, kể chuyện và triển khai đoạn văn.",
+  "ielts-70": "Phân tích số liệu, phản biện và đánh giá bằng chứng.",
+};
+
 export function progress(course: Course, history: HistoryItem[]) {
   const scores = new Map(history.map((h) => [h.lesson_id, h.highest_score]));
   const units = course.lessons.map((lesson, i) => ({

@@ -31,7 +31,10 @@ export function useLessonQuiz(lessonId: string) {
 export function useSubmitQuiz(quizId: string) {
   const client = useQueryClient();
   return useMutation({
-    onSuccess: () => client.invalidateQueries({ queryKey: ["history"] }),
+    onSuccess: () => {
+      for (const key of ["history", "roadmap", "recommendations"])
+        client.invalidateQueries({ queryKey: [key] });
+    },
     mutationFn: (body: QuizSubmitRequest) =>
       api.post<QuizSubmitResponse>(`/api/quizzes/${quizId}/submit`, body),
   });

@@ -15,6 +15,7 @@ const PROTECTED_PREFIXES = [
   "/favorites",
   "/history",
   "/courses",
+  "/roadmap",
   "/categories",
   "/admin",
 ];

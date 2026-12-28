@@ -12,11 +12,13 @@ from learning.deps import (
     get_content_reader,
     get_favorite_repo,
     get_history_repo,
+    get_roadmap_repo,
 )
 from learning.repositories.account_reader import AccountReader
 from learning.repositories.content_reader import ContentReader
 from learning.repositories.favorite_repository import FavoriteRepository
 from learning.repositories.history_repository import HistoryRepository
+from learning.repositories.roadmap_repository import RoadmapRepository
 from learning.schemas.coach import (
     AssistantStatusResponse,
     ChatRequest,
@@ -30,6 +32,7 @@ from learning.services.assistant_service import (
     learner_data,
 )
 from learning.services.recommendation import recommend
+from learning.services.roadmap import track, with_next_step
 from pbl6_common.deps import UserContext, get_current_user, require_vip
 
 router = APIRouter(prefix="/me", tags=["coach"])
@@ -41,15 +44,18 @@ async def get_recommendations(
     history: HistoryRepository = Depends(get_history_repo),
     favorites: FavoriteRepository = Depends(get_favorite_repo),
     content: ContentReader = Depends(get_content_reader),
+    roadmaps: RoadmapRepository = Depends(get_roadmap_repo),
 ) -> list[RecommendationResponse]:
     user_id = UUID(user.user_id)
     attempts = await history.list_by_user(user_id)
     saved = await favorites.list_by_user(user_id)
-    picks = recommend(
-        await content.catalog(),
-        attempts,
-        [f.lesson_id for f in saved],
-        is_vip=user.tier == "vip",
+    roadmap = await roadmaps.get(user_id)
+    catalog = await content.catalog()
+    is_vip = user.tier == "vip"
+    picks = with_next_step(
+        recommend(catalog, attempts, [f.lesson_id for f in saved], is_vip=is_vip),
+        track(roadmap, catalog, attempts) if roadmap else None,
+        is_vip=is_vip,
     )
     return [
         RecommendationResponse(
@@ -87,6 +93,7 @@ async def chat(
     favorites: FavoriteRepository = Depends(get_favorite_repo),
     content: ContentReader = Depends(get_content_reader),
     account: AccountReader = Depends(get_account_reader),
+    roadmaps: RoadmapRepository = Depends(get_roadmap_repo),
 ) -> StreamingResponse:
     if model is None:
         raise AssistantUnavailableError("Trợ lý học tập chưa được bật.")
@@ -94,6 +101,7 @@ async def chat(
     user_id = UUID(user.user_id)
     attempts = await history.list_by_user(user_id)
     favorite_ids = [f.lesson_id for f in await favorites.list_by_user(user_id)]
+    roadmap = await roadmaps.get(user_id)
 
     async def open_lesson():
         return await content.lesson_text(req.lesson_id) if req.lesson_id else None
@@ -101,12 +109,16 @@ async def chat(
     name, catalog, lesson = await asyncio.gather(
         account.display_name(user_id), content.catalog(), open_lesson()
     )
+    progress = track(roadmap, catalog, attempts) if roadmap else None
     data = learner_data(
         name=name,
         catalog=catalog,
         attempts=attempts,
         favorite_ids=favorite_ids,
-        recommendations=recommend(catalog, attempts, favorite_ids, is_vip=True),
+        recommendations=with_next_step(
+            recommend(catalog, attempts, favorite_ids, is_vip=True), progress, is_vip=True
+        ),
+        roadmap=progress,
         open_lesson=lesson,
     )
 
@@ -120,6 +132,7 @@ async def chat(
             remaining=remaining,
             data=data,
             turns=[ChatTurn(m.role, m.content) for m in req.messages],
+            catalog=catalog if req.roadmaps else None,
         ),
         media_type="text/event-stream",
         # no-transform: compression along the way would hold back the text.

@@ -12,6 +12,7 @@ from learning.repositories.content_reader import ContentReader
 from learning.repositories.favorite_repository import FavoriteRepository
 from learning.repositories.history_repository import HistoryRepository
 from learning.repositories.quiz_repository import QuizRepository
+from learning.repositories.roadmap_repository import RoadmapRepository
 from learning.services.assistant_quota import AssistantQuota
 from learning.services.assistant_service import ChatModel, OpenAIChatModel
 from learning.services.comment_service import CommentService
@@ -91,6 +92,10 @@ async def get_comment_service(
 
 async def get_favorite_repo(db: AsyncSession = Depends(get_db)) -> FavoriteRepository:
     return FavoriteRepository(db)
+
+
+async def get_roadmap_repo(db: AsyncSession = Depends(get_db)) -> RoadmapRepository:
+    return RoadmapRepository(db)
 
 
 async def get_favorite_service(

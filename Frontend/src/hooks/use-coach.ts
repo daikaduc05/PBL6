@@ -2,7 +2,7 @@ import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ClientApiError } from "@/lib/api-client";
 import { readChatEvents } from "@/lib/chat-stream";
-import type { AssistantStatus, ChatMessage, Recommendation } from "@/types/coach";
+import type { AssistantStatus, ChatMessage, ProposedRoadmap, Recommendation } from "@/types/coach";
 
 export function useRecommendations() {
   return useQuery({
@@ -32,6 +32,15 @@ function load(key: string): ChatMessage[] {
   } catch {
     return [];
   }
+}
+
+/** What the backend is sent for a message. A proposed roadmap is written out,
+ * so that "đổi bài 3" in the next question makes sense. */
+function toTurn({ role, content, roadmap }: ChatMessage) {
+  if (!roadmap) return { role, content };
+  const lessons = roadmap.lessons.map((l, i) => `${i + 1}. ${l.title}`).join("\n");
+  const card = `[Thẻ lộ trình đã đề xuất: ${roadmap.goal}]\n${lessons}`;
+  return { role, content: `${content}\n\n${card}`.trim().slice(0, 8000) };
 }
 
 /** One conversation, kept in this browser tab only (never on the server). */
@@ -74,17 +83,26 @@ export function useCoachChat(userId: string) {
     setError(null);
 
     let answer = "";
+    let roadmap: ProposedRoadmap | undefined;
+    const reply = (): ChatMessage => ({
+      role: "assistant",
+      content: answer,
+      ...(roadmap && { roadmap }),
+    });
     let failure: string | null = INTERRUPTED;
     try {
       const body = await api.stream(
         "/api/me/assistant/chat",
-        { messages: asked.slice(-MAX_TURNS), lesson_id: lessonId },
+        { messages: asked.slice(-MAX_TURNS).map(toTurn), lesson_id: lessonId, roadmaps: true },
         controller.signal,
       );
       for await (const event of readChatEvents(body)) {
         if (event.type === "delta") {
           answer += event.text;
-          setMessages([...asked, { role: "assistant", content: answer }]);
+          setMessages([...asked, reply()]);
+        } else if (event.type === "roadmap") {
+          roadmap = { goal: event.goal, lessons: event.lessons };
+          setMessages([...asked, reply()]);
         } else {
           setRemaining(event.remaining);
           failure = event.type === "error" ? event.message : null;
@@ -98,10 +116,11 @@ export function useCoachChat(userId: string) {
     }
 
     if (abort.current === controller) abort.current = null;
-    keep(answer.trim() ? [...asked, { role: "assistant", content: answer }] : before);
+    const answered = answer.trim() !== "" || roadmap !== undefined;
+    keep(answered ? [...asked, reply()] : before);
     setError(failure);
     setPending(false);
-    return answer.trim() !== "";
+    return answered;
   }
 
   return {

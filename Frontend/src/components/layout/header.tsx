@@ -11,6 +11,7 @@ import {
   Crown,
   History,
   LogOut,
+  Route,
   ShieldCheck,
   User,
   type LucideIcon,
@@ -76,6 +77,7 @@ export function Header({
 
   const navLinks: NavItem[] = [
     { href: "/courses", label: "Khóa học", icon: GraduationCap },
+    { href: "/roadmap", label: "Lộ trình", icon: Route },
     { href: "/categories", label: "Bài học", icon: BookOpen },
     { href: "/favorites", label: "Yêu thích", icon: Bookmark },
     { href: "/history", label: "Tiến độ", icon: History },
@@ -87,9 +89,10 @@ export function Header({
   // Phones and tablets get the same destinations as a bottom tab bar —
   // the top bar has no room for them, and the thumb reaches the bottom.
   const tabLinks: NavItem[] = [
-    ...navLinks.slice(0, 3),
+    // No room for a sixth: saved lessons are in the account menu there.
+    ...navLinks.filter((l) => l.href !== "/favorites").slice(0, 3),
     { href: "/profile", label: "Hồ sơ", icon: User },
-    ...navLinks.slice(3),
+    ...navLinks.slice(4),
   ];
 
   return (
@@ -104,12 +107,17 @@ export function Header({
                 href={user ? "/categories" : "/"}
                 className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
-                {/* Signed in, 1024–1279px: the nav needs the wordmark's room. */}
+                {/* Signed in, 1024–1279px: the nav needs the wordmark's room.
+                    Staff have one more link, so for them on every desktop. */}
                 <Logo
                   compact
                   onShell
                   wordmarkFromSm
-                  className={user && "lg:max-xl:[&>span:last-child]:sr-only"}
+                  className={
+                    isAdminOrEditor
+                      ? "lg:[&>span:last-child]:sr-only"
+                      : user && "lg:max-xl:[&>span:last-child]:sr-only"
+                  }
                 />
               </Link>
               {user && (
@@ -296,6 +304,14 @@ function AccountMenu({ user, onLogout }: { user: HeaderUser; onLogout: () => voi
           >
             <User className="size-4 text-text-muted" aria-hidden />
             Hồ sơ của bạn
+          </Link>
+          <Link
+            role="menuitem"
+            href="/favorites"
+            className="flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-body text-text transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none lg:hidden"
+          >
+            <Bookmark className="size-4 text-text-muted" aria-hidden />
+            Bài yêu thích
           </Link>
           {!user.isVip && (
             <Link
