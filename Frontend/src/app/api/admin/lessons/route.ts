@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
+import { fetchAllLessons } from "@/lib/all-lessons";
 import { backendErrorResponse, contentApi } from "@/lib/backend-client";
-import type { Lesson, LessonListResponse } from "@/types/content";
+import type { Lesson } from "@/types/content";
 
 export async function GET(req: Request) {
   const user = await getSession();
@@ -25,16 +26,14 @@ export async function GET(req: Request) {
   const level = url.searchParams.get("level") ?? "";
   const categoryId = url.searchParams.get("category_id") ?? "";
 
-  const queryParams = new URLSearchParams({ size: "100" });
-  if (q) queryParams.set("q", q);
-  if (level && level !== "all") queryParams.set("level", level);
-  if (categoryId) queryParams.set("category_id", categoryId);
+  const filters: Record<string, string> = {};
+  if (q) filters.q = q;
+  if (level && level !== "all") filters.level = level;
+  if (categoryId) filters.category_id = categoryId;
 
   try {
-    const data = await contentApi.get<LessonListResponse>(`/lessons?${queryParams.toString()}`, {
-      user,
-    });
-    return NextResponse.json(data);
+    const items = await fetchAllLessons(user, filters);
+    return NextResponse.json({ items, total: items.length, page: 1, size: items.length });
   } catch (err) {
     return backendErrorResponse(err);
   }

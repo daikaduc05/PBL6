@@ -78,6 +78,17 @@ async def test_list_shows_every_status_to_staff(lessons, headers):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
+    ("headers", "expected"),
+    [(None, "published"), (STUDENT, "published"), (EDITOR, "pending"), (ADMIN, "pending")],
+    ids=["guest", "student", "editor", "admin"],
+)
+async def test_only_staff_can_filter_by_status(lessons, headers, expected):
+    resp = await _get("/api/v1/lessons?status=pending", headers)
+    assert [x["status"] for x in resp.json()["items"]] == [expected]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
     "status", [LessonStatus.DRAFT, LessonStatus.PENDING, LessonStatus.REJECTED]
 )
 @pytest.mark.parametrize("headers", [None, STUDENT], ids=["guest", "student"])

@@ -28,6 +28,7 @@ export function useCreateLesson() {
     }) => api.post<Lesson>("/api/admin/lessons", body),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "lessons"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "stats"] });
       queryClient.invalidateQueries({ queryKey: ["lessons"] });
     },
   });
@@ -49,6 +50,7 @@ export function useUpdateLesson() {
     }) => api.put<Lesson>(`/api/admin/lessons/${id}`, body),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "lessons"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "stats"] });
       queryClient.invalidateQueries({ queryKey: ["lessons"] });
     },
   });
@@ -60,6 +62,7 @@ export function useDeleteLesson() {
     mutationFn: (id: string) => api.delete(`/api/admin/lessons/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "lessons"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "stats"] });
       queryClient.invalidateQueries({ queryKey: ["lessons"] });
     },
   });
@@ -71,6 +74,7 @@ export function useSubmitLesson() {
     mutationFn: (id: string) => api.post<Lesson>(`/api/admin/lessons/${id}/submit`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "lessons"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "stats"] });
       queryClient.invalidateQueries({ queryKey: ["admin", "moderation"] });
       queryClient.invalidateQueries({ queryKey: ["lessons"] });
     },

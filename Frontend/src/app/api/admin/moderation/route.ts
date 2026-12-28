@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
-import { backendErrorResponse, contentApi } from "@/lib/backend-client";
-import type { LessonListResponse } from "@/types/content";
+import { fetchAllLessons } from "@/lib/all-lessons";
+import { backendErrorResponse } from "@/lib/backend-client";
 
 export async function GET() {
   const user = await getSession();
@@ -26,14 +26,8 @@ export async function GET() {
   }
 
   try {
-    const data = await contentApi.get<LessonListResponse>("/lessons?size=100", { user });
-    // Filter only pending lessons for moderation queue
-    const pendingItems = (data.items || []).filter((l) => l.status.toLowerCase() === "pending");
-
-    return NextResponse.json({
-      items: pendingItems,
-      total: pendingItems.length,
-    });
+    const items = await fetchAllLessons(user, { status: "pending" });
+    return NextResponse.json({ items, total: items.length });
   } catch (err) {
     return backendErrorResponse(err);
   }
