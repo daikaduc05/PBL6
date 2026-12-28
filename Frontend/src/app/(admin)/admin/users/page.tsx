@@ -69,6 +69,24 @@ function PersonCell({ user, tone }: { user: UserProfile; tone: string }) {
   );
 }
 
+function LockButton({ locked, onClick }: { locked: boolean; onClick: () => void }) {
+  const Icon = locked ? Unlock : Lock;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className={
+        locked
+          ? "text-success hover:bg-success/10 hover:text-success"
+          : "text-danger hover:bg-danger/10 hover:text-danger"
+      }
+      onClick={onClick}
+    >
+      <Icon className="size-4" aria-hidden /> {locked ? "Mở khóa" : "Khóa"}
+    </Button>
+  );
+}
+
 function TableSkeleton() {
   return (
     <Card className="space-y-3 p-5">
@@ -109,6 +127,11 @@ export default function AdminUsersPage() {
   const students = studentsData?.items || [];
   const hasFilters = search !== "" || statusFilter !== "all";
 
+  function openStatusModal(user: UserProfile) {
+    setLockReason("");
+    setStatusModalUser(user);
+  }
+
   async function handleToggleStatus() {
     if (!statusModalUser) return;
     const isCurrentlyLocked = statusModalUser.status === "LOCKED";
@@ -117,6 +140,7 @@ export default function AdminUsersPage() {
     try {
       await updateStatusMutation.mutateAsync({
         userId: statusModalUser.id,
+        kind: activeTab,
         status: newStatus,
         reason: isCurrentlyLocked ? undefined : lockReason.trim() || undefined,
       });
@@ -126,7 +150,6 @@ export default function AdminUsersPage() {
           : `Đã khóa tài khoản ${statusModalUser.full_name}!`,
       );
       setStatusModalUser(null);
-      setLockReason("");
     } catch {
       error("Có lỗi xảy ra khi cập nhật trạng thái tài khoản.");
     }
@@ -351,26 +374,10 @@ export default function AdminUsersPage() {
                                 <Crown className="size-4" aria-hidden />
                                 {student.is_vip ? "Hủy VIP" : "Cấp VIP"}
                               </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className={
-                                  isLocked
-                                    ? "text-success hover:bg-success/10 hover:text-success"
-                                    : "text-danger hover:bg-danger/10 hover:text-danger"
-                                }
-                                onClick={() => setStatusModalUser(student)}
-                              >
-                                {isLocked ? (
-                                  <>
-                                    <Unlock className="size-4" aria-hidden /> Mở khóa
-                                  </>
-                                ) : (
-                                  <>
-                                    <Lock className="size-4" aria-hidden /> Khóa
-                                  </>
-                                )}
-                              </Button>
+                              <LockButton
+                                locked={isLocked}
+                                onClick={() => openStatusModal(student)}
+                              />
                             </div>
                           </td>
                         </tr>
@@ -410,6 +417,7 @@ export default function AdminUsersPage() {
                       <th className={TH}>Vai trò</th>
                       <th className={TH}>Trạng thái</th>
                       <th className={TH}>Ngày tạo</th>
+                      <th className={`${TH} text-right`}>Thao tác</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -439,6 +447,12 @@ export default function AdminUsersPage() {
                         <td className="tabular px-4 py-3 text-text-muted">
                           {new Date(editor.created_at).toLocaleDateString("vi-VN")}
                         </td>
+                        <td className="px-4 py-3 text-right">
+                          <LockButton
+                            locked={editor.status === "LOCKED"}
+                            onClick={() => openStatusModal(editor)}
+                          />
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -462,7 +476,7 @@ export default function AdminUsersPage() {
               {statusModalUser.email})
               {isLockAction
                 ? " sẽ không thể đăng nhập cho tới khi được mở khóa."
-                : " sẽ đăng nhập và học lại bình thường."}
+                : " sẽ đăng nhập và sử dụng lại bình thường."}
             </>
           )
         }
@@ -503,7 +517,11 @@ export default function AdminUsersPage() {
               id="lock-reason"
               data-autofocus
               rows={2}
-              placeholder="VD: Vi phạm quy chuẩn bình luận..."
+              placeholder={
+                activeTab === "editors"
+                  ? "VD: Không còn trong đội ngũ biên tập..."
+                  : "VD: Vi phạm quy chuẩn bình luận..."
+              }
               value={lockReason}
               onChange={(e) => setLockReason(e.target.value)}
             />

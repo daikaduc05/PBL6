@@ -29,20 +29,28 @@ export function useAdminEditors() {
   });
 }
 
+/** Locks or unlocks a student or an editor. */
 export function useUpdateUserStatus() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
       userId,
+      kind,
       status,
       reason,
     }: {
       userId: string;
+      /** The backend manages the two kinds of account separately. */
+      kind: "students" | "editors";
       status: "ACTIVE" | "LOCKED";
       reason?: string;
-    }) => api.patch<UserProfile>(`/api/admin/users/${userId}/status`, { status, reason }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "students"] });
+    }) =>
+      api.patch<UserProfile>(
+        `/api/admin/${kind === "editors" ? "editors" : "users"}/${userId}/status`,
+        { status, reason },
+      ),
+    onSuccess: (_, { kind }) => {
+      queryClient.invalidateQueries({ queryKey: ["admin", kind] });
     },
   });
 }
